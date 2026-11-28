@@ -2,6 +2,8 @@ package com.qaryati.village.service;
 
 import com.qaryati.common.exception.DuplicateResourceException;
 import com.qaryati.common.exception.ResourceNotFoundException;
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
 import com.qaryati.village.dto.*;
 import com.qaryati.village.entity.*;
 import com.qaryati.village.mapper.VillageMapper;
@@ -31,6 +33,7 @@ class VillageServiceTest {
     private GovernorateRepository governorates;
     private LocalAuthorityRepository authorities;
     private Clock clock;
+    private AuditWriter audits;
     private VillageService service;
     private final VillageMapper mapper = new VillageMapper();
     private Governorate governorate;
@@ -45,9 +48,10 @@ class VillageServiceTest {
         repository = mock(VillageRepository.class);
         governorates = mock(GovernorateRepository.class);
         authorities = mock(LocalAuthorityRepository.class);
+        audits = mock(AuditWriter.class);
         clock = mock(Clock.class);
         when(clock.instant()).thenReturn(NOW);
-        service = new VillageService(repository, governorates, authorities, mapper, clock);
+        service = new VillageService(repository, governorates, authorities, mapper, clock, audits);
         governorate = governorate(10L);
         authority = authority(20L, governorate);
         village = new Village();
@@ -144,12 +148,16 @@ class VillageServiceTest {
         assertEquals(withAuthority ? 20L : null, response.localAuthorityId());
         assertEquals("  Arabic  ", response.nameAr());
         assertEquals("  English  ", response.nameEn());
-        var order = inOrder(governorates, authorities, repository, clock);
+        var order = inOrder(governorates, authorities, repository, clock, audits);
         order.verify(governorates).findById(10L);
         if (withAuthority) order.verify(authorities).findById(20L);
         order.verify(repository).existsByGovernorateAndNameAr(governorate, request.nameAr());
         order.verify(clock).instant();
         order.verify(repository).saveAndFlush(any());
+        order.verify(audits).recordVillage(eq(77L), eq(AuditAction.CREATE), isNull(),
+                argThat(snapshot -> snapshot.governorateId().equals(10L)
+                        && Objects.equals(snapshot.localAuthorityId(), withAuthority ? 20L : null)
+                        && snapshot.status().equals("DRAFT")));
         verifyNoMoreInteractions(repository, clock);
         if (!withAuthority) verifyNoInteractions(authorities);
     }
@@ -186,6 +194,7 @@ class VillageServiceTest {
         }
         verify(repository, never()).saveAndFlush(any());
         verifyNoInteractions(clock);
+        verifyNoInteractions(audits);
     }
 
     @ParameterizedTest
@@ -436,6 +445,9 @@ class VillageServiceTest {
         verify(repository).findByIdForUpdate(1L);
         verify(repository).existsByGovernorateAndNameArAndIdNot(governorate, request.nameAr(), 1L);
         verify(repository).saveAndFlush(same(village));
+        verify(audits).recordVillage(eq(1L), eq(AuditAction.UPDATE),
+                argThat(snapshot -> snapshot.nameAr().equals("  Arabic  ") && snapshot.status().equals("DRAFT")),
+                argThat(snapshot -> snapshot.nameAr().equals("Replacement") && snapshot.status().equals("DRAFT")));
         verifyNoMoreInteractions(repository);
         verify(clock).instant();
         verifyNoMoreInteractions(clock);
@@ -474,10 +486,12 @@ class VillageServiceTest {
                 before.status(), before.createdAt(), MICROS, MICROS), after);
         assertSame(governorate, village.getGovernorate());
         assertSame(authority, village.getLocalAuthority());
-        var order = inOrder(repository, clock);
+        var order = inOrder(repository, clock, audits);
         order.verify(repository).findByIdForUpdate(1L);
         order.verify(clock).instant();
         order.verify(repository).saveAndFlush(same(village));
+        order.verify(audits).recordVillage(eq(1L), eq(AuditAction.DELETE),
+                argThat(snapshot -> snapshot.status().equals(status.name()) && snapshot.governorateId().equals(10L)), isNull());
         verifyNoMoreInteractions(repository, clock);
         verifyNoInteractions(governorates, authorities);
     }
@@ -492,6 +506,7 @@ class VillageServiceTest {
         verify(repository).findByIdForUpdate(1L);
         verifyNoMoreInteractions(repository);
         verifyNoInteractions(governorates, authorities);
+        verifyNoInteractions(audits);
     }
 
     @Test
@@ -527,6 +542,7 @@ class VillageServiceTest {
             order.verify(repository).existsByGovernorateAndNameArAndIdNot(governorate, "  Arabic  ", 1L);
         order.verify(repository).saveAndFlush(any());
         order.verifyNoMoreInteractions();
+        verifyNoInteractions(audits);
     }
 
     @ParameterizedTest

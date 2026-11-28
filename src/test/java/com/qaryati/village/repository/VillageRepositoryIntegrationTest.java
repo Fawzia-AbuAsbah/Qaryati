@@ -308,7 +308,8 @@ class VillageRepositoryIntegrationTest {
             int page, int size, String term, Long governorateId, Long authorityId,
             String status, String field, String direction) {
         var service = new com.qaryati.village.service.VillageService(
-                repository, governorates, authorities, new VillageMapper());
+                repository, governorates, authorities, new VillageMapper(),
+                org.mockito.Mockito.mock(com.qaryati.dataquality.api.AuditWriter.class));
         return service.getActive(page, size, term, governorateId, authorityId, status, field, direction);
     }
 
