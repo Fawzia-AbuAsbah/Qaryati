@@ -1,5 +1,42 @@
 # Qaryati frontend
 
+## Current delivery quick start
+
+The React/Vite frontend defaults to safe **Mock Mode** and can be demonstrated
+without starting Spring Boot or PostgreSQL:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. `npm run build`, `npm run lint` and
+`npm test` are the repository-provided frontend verification commands; the test
+script runs the service/contract test files selected by `package.json`.
+
+`VITE_VILLAGE_EXPLORER_MODE=mock` is the default. API Mode is opt-in and uses
+the public Village API for Home, Explorer, Map, Village Detail and Geographic
+Catalogues:
+
+- `GET /api/v1/public/villages`
+- `GET /api/v1/public/villages/{id}`
+- `GET /api/v1/public/governorates`
+- `GET /api/v1/public/local-authorities?governorateId=...`
+
+API Mode does not silently substitute mock records after an API error. The
+protected, read-only `/population-records` page uses the authenticated client
+and supports an optional positive `villageId` filter plus zero-based paging.
+It is available only to VIEWER, EDITOR and ADMIN users with a live authenticated
+API; it must not be presented as mock data. Other protected editorial screens
+also require the live backend and an authenticated account.
+
+See the root [README](../README.md),
+[frontend/backend contracts](../docs/integration/FRONTEND_BACKEND_CONTRACTS.md)
+and the [safe demo runbook](../docs/DEMO_RUNBOOK.md) before enabling API Mode.
+
+## Historical implementation notes
+
 The React/Vite app defaults to the existing mock data through
 `src/services/villageService.js`. Home, Map, Explorer and Details share a mode,
 with independent public capabilities described in the Phase 5.6 section below.
