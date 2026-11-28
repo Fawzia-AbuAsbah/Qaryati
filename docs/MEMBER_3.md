@@ -440,9 +440,9 @@ methods validate CREATE after-only, UPDATE both and DELETE before-only snapshots
 | Member 2 historical events | CREATE, UPDATE, DELETE through typed writer | HISTORICAL_EVENT |
 | Member 2 heritage sites | CREATE, UPDATE, DELETE through typed writer | HERITAGE_SITE |
 | Member 2 cultural heritage | CREATE, UPDATE, DELETE through typed writer | CULTURAL_HERITAGE |
-| Member 1 Village/Governorate/Local Authority/names/relations | No audit calls found in mutation services | Coverage gap |
-| Member 4 agricultural products/village agriculture | No audit calls found in mutation services | Coverage gap |
-| Member 4 community facilities/economic activities | No audit calls found in mutation services | Coverage gap |
+| Member 1 Village create/update/soft archive | CREATE, UPDATE, DELETE (soft archive reason) through typed writer | VILLAGE; Governorate, Local Authority, names and relations remain uncovered |
+| Member 4 agricultural products/village agriculture | CREATE, UPDATE, DELETE through typed writer | AGRICULTURAL_PRODUCT, VILLAGE_AGRICULTURE |
+| Member 4 community facilities/economic activities | CREATE, UPDATE, DELETE through typed writer | COMMUNITY_FACILITY, ECONOMIC_ACTIVITY |
 
 References: [Population service](../src/main/java/com/qaryati/population/service/PopulationRecordService.java),
 [Heritage services](../src/main/java/com/qaryati/heritage/service),
@@ -654,9 +654,9 @@ startup authorization.
 
 | Owner | Work or limitation |
 | --- | --- |
-| Member 1 / Village | Add Village/geographic/name/relation audits; own publication/status transitions; provide public catalogues/expanded Village contracts |
-| Member 2 / Population/Heritage | Population collection still has page/size only, no villageId filter; public Population/History/Heritage and parent/child eligibility contracts missing; isolated audit validation pending |
-| Member 4 / Agriculture/Community | Add missing mutation audit calls; define public agriculture/facility/economic projections and eligibility |
+| Member 1 / Village | Village create/update/soft-archive audits are complete; add Governorate/Local Authority/name/relation audits as separately approved work; own publication/status transitions and remaining public-detail policy |
+| Member 2 / Population/Heritage | Population collection supports optional villageId with page/size; public Population/History/Heritage and parent/child eligibility contracts remain missing; isolated audit validation remains separate |
+| Member 4 / Agriculture/Community | CRUD mutation audits are complete; define public agriculture/facility/economic projections and eligibility |
 | Member 3 with domain owners | Define public provenance fields/policy; source/link metadata and notes stay protected; distinguish conflict resolution from canonical changes |
 | Security/deployment | Proxy-aware throttling, TLS/secrets, production routing and CORS when needed |
 | Shared validation | Isolated fixture/harness provisioning, secure browser/live PostgreSQL verification, required performance measurements |
@@ -669,10 +669,9 @@ Basic public browsing can enter controlled testing independently of rich section
 full delivery needs required contracts or explicit scope reduction. Frontend test
 counts do not establish performance or final deployment/PR readiness.
 
-Other documents need separate authorized updates: `ARCHITECTURE.md` still describes
-skeleton/planned features; `docs/integration/FRONTEND_BACKEND_CONTRACTS.md` retains
+Other documents need separate authorized updates as the delivery evolves; the
+architecture and integration-contract documents distinguish implemented contracts from
 historical no-frontend/proxy-readiness statements; final deployment/API documents
 need the chosen production topology. No checked-in OpenAPI/Postman contract was
 found. `frontend/README.md` retains historical gates alongside superseding sections;
-earlier closed gates are not current capability status. Phase 5.10 changes only
-`docs/MEMBER_3.md`; other files remain unchanged.
+earlier closed gates are not current capability status.

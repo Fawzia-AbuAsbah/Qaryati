@@ -412,6 +412,13 @@ Sources: [collection handler](../../src/main/java/com/qaryati/population/control
 [read service](../../src/main/java/com/qaryati/population/service/PopulationRecordService.java#L47),
 [filtered queries](../../src/main/java/com/qaryati/population/repository/PopulationRecordRepository.java#L13).
 
+The protected frontend Population Records page is read-only. It retains the
+optional `villageId` filter on each zero-based page request and does not send a
+client sort parameter: the backend's `referenceYear DESC, id ASC` order remains
+authoritative. VIEWER receives only VERIFIED records; EDITOR and ADMIN may receive
+other statuses. This UI is not part of anonymous Home, Explorer, Map or public
+Village Detail.
+
 All four Heritage lists accept optional positive `villageId` and sort
 ID ascending. Cultural Heritage also accepts `heritageType` and
 `verificationStatus`; requested status cannot broaden VIEWER visibility. There
@@ -517,6 +524,16 @@ remove rows. Error contracts:400 invalid input,404 missing object/write referenc
 409 integrity conflict. Dedicated duplicate rules exist for Arabic product name,
 village/product pair and `(villageId,name,activityType)`; referenced product deletion
 is 409. Facilities have no dedicated duplicate-name rule.
+
+Each successful CREATE, UPDATE and DELETE in these four domains writes a typed,
+allowlisted Audit Log event in the same transaction after the service flushes its
+business mutation. UPDATE uses before/after snapshots; CREATE uses after only;
+DELETE uses before only. The entity types are `AGRICULTURAL_PRODUCT`,
+`VILLAGE_AGRICULTURE`, `COMMUNITY_FACILITY` and `ECONOMIC_ACTIVITY`. Snapshot
+records retain only the small structured fields required for audit history and do
+not serialize free-text descriptions or arbitrary request/entity data. An audit
+write failure rolls back the corresponding business mutation.
+
 See [VillageAgricultureService](../../src/main/java/com/qaryati/agriculture/service/VillageAgricultureService.java#L39),
 [EconomicActivityService](../../src/main/java/com/qaryati/community/service/EconomicActivityService.java#L38)
 and [CommunityFacilityService](../../src/main/java/com/qaryati/community/service/CommunityFacilityService.java#L37).
@@ -602,6 +619,14 @@ not a validated Village-column selector. Sources:
 [conflict service](../../src/main/java/com/qaryati/dataquality/service/DataConflictService.java#L47),
 [source service](../../src/main/java/com/qaryati/dataquality/service/SourceService.java#L80),
 [link service](../../src/main/java/com/qaryati/dataquality/service/VillageSourceService.java#L40).
+
+Audit queries can now include typed events for `VILLAGE`, `AGRICULTURAL_PRODUCT`,
+`VILLAGE_AGRICULTURE`, `COMMUNITY_FACILITY` and `ECONOMIC_ACTIVITY`, in addition
+to existing Data Quality, Population and Heritage events. Village CREATE/UPDATE
+and first soft archive use the same transaction pattern; the soft archive is a
+`DELETE` event with reason `Village archived (soft delete)`. Governorate, Local
+Authority, Village name and Village relation mutations do not yet have this
+coverage. Audit reads remain ADMIN-only.
 
 Synthetic verification body, showing schema only, not a publication command:
 

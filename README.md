@@ -1,7 +1,85 @@
 # Qaryati
 
-Qaryati is a Java 21 / Spring Boot modular monolith backed by PostgreSQL.
-Compose runs the entire backend and a separate PostgreSQL 17 database.
+Qaryati is a Palestinian Villages Knowledge Platform developed for the Advanced
+Software Engineering course. It preserves and presents structured Village,
+Population, Heritage, Agriculture and Community information while keeping
+editorial workflows, provenance and audit data protected.
+
+The backend is a Java 21 / Spring Boot Modular Monolith backed by PostgreSQL.
+The frontend is a React/Vite single-page application. Compose runs the backend
+and a separate PostgreSQL 17 database for local development.
+
+## Implemented delivery scope
+
+- **Village:** protected Village management, names and relations; anonymous
+  verified/non-archived Village list/detail endpoints; public Governorate and
+  Local Authority catalogues.
+- **Population and Heritage:** protected CRUD/workflow APIs. The frontend adds a
+  read-only authenticated Population Records page with an optional `villageId`
+  filter and zero-based pagination.
+- **Agriculture and Community:** Agricultural Products, Village Agriculture,
+  Economic Activities and Community Facilities CRUD APIs.
+- **Data Quality:** sources, Village-source links, verification records, data
+  conflicts and ADMIN-only Audit Log queries.
+- **Audit coverage:** transactional CREATE/UPDATE/DELETE events for Agricultural
+  Products, Village Agriculture, Economic Activities, Community Facilities, and
+  Village create/update/soft-archive operations. A soft archive is recorded as a
+  `DELETE` audit event with an explicit archive reason; it does not physically
+  remove the Village row.
+- **External integration:** protected Geoapify forward/reverse geocoding behind a
+  provider-neutral adapter, with PostgreSQL cache storage and provider attribution.
+
+## Access boundaries
+
+Anonymous callers may use only `POST /api/v1/auth/login` and the public Village
+GET endpoints: `/api/v1/public/villages`, `/api/v1/public/villages/{id}`,
+`/api/v1/public/governorates`, and `/api/v1/public/local-authorities`.
+Public Village data is restricted to VERIFIED, non-archived Villages.
+
+All other APIs require a Bearer JWT. The common CRUD policy is VIEWER read access,
+EDITOR/ADMIN create and update access, and ADMIN delete access. Some workflows are
+stricter: Audit Logs and verification decisions are ADMIN-only; conflict review and
+resolution are ADMIN-only; Population Records remain read-only in the frontend and
+VIEWER receives VERIFIED records only. Consult the endpoint contract for exceptions.
+
+## Frontend modes
+
+`VITE_VILLAGE_EXPLORER_MODE=mock` is the default and is suitable for a safe UI
+demonstration without backend/database access. API mode supports public Village
+browsing, public Village detail, Map/Explorer data and Geographic Catalogues; API
+errors never fall back to mock data. Protected Population, Sources, Conflict and
+Audit pages require an authenticated live API and are not simulated as real data.
+
+## Documentation and evidence
+
+- [Architecture](ARCHITECTURE.md)
+- [Frontend/backend contracts](docs/integration/FRONTEND_BACKEND_CONTRACTS.md)
+- [Village management contract](docs/village/VILLAGE_MANAGEMENT.md)
+- [Population contract](docs/population/POPULATION_RECORDS.md)
+- [Safe demonstration runbook](docs/DEMO_RUNBOOK.md)
+
+Recorded verification evidence includes approved PostgreSQL integration runs,
+database-independent backend/service/architecture runs, and frontend mocked
+contract, build and lint runs. These are separate historical runs; they do not
+claim a single current live deployment verification. In particular, secure-browser,
+live PostgreSQL, live JWT account, Geoapify-provider and performance validation
+remain separate approved activities.
+
+| Recorded scope | Result | Boundary |
+| --- | --- | --- |
+| Approved selected PostgreSQL integration classes | 35 passed | Used the dedicated, approved test database; not a production or development database run. |
+| Database-independent regression run | 216 passed | Mock/unit/controller/service/architecture coverage; no PostgreSQL or live provider claim. |
+| Those two recorded runs together | 251 passed | Historical evidence from separate runs, not a current unified CI result. |
+
+## Known limitations
+
+- Verification decisions record workflow/audit history but do not change
+  `Village.status` or publish a Village.
+- Conflict resolution records a decision but does not apply a canonical value to a
+  Village field.
+- Not every Village subresource or catalogue mutation has audit coverage yet.
+- The project seeds roles, not demo users; live authenticated demonstrations need
+  approved synthetic fixtures and an isolated database.
 
 ## Prerequisites
 

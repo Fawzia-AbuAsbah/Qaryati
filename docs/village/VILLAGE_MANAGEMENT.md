@@ -188,9 +188,19 @@ Production security/CSRF/JWT configuration is unchanged.
 
 ## Boundaries and remaining assignment requirements
 
-Timestamps alone do NOT satisfy actor-aware who/when audit history. Audit integration,
-actor retention and important-change history remain outstanding team work; no audit system
-or schema was invented here. Feature 4 adds Village Search/filtering/flexible sorting.
+Village create, update and soft archive are now recorded through Data Quality's
+typed `AuditWriter` contract in the same transaction as the Village mutation.
+Creation flushes before a `CREATE` record with an after snapshot; update captures
+an allowlisted before snapshot, flushes, then records `UPDATE`; first archive
+records `DELETE` with the explicit reason `Village archived (soft delete)`.
+An audit failure propagates so the corresponding Village mutation rolls back.
+The snapshot keeps structured identifiers, names, geographic references, status
+and archive state, while deliberately omitting free-text location descriptions
+and name-origin text. Repeated archive requests do not mutate the row and do not
+write another audit entry.
+
+This coverage does not extend to Governorate, Local Authority, name or relation
+mutations. Feature 4 adds Village Search/filtering/flexible sorting.
 Feature 5 implements alternate and historical Village Names through nested endpoints;
 see [VILLAGE_NAMES.md](VILLAGE_NAMES.md). Feature 6 implements directed Village Geographic
 Relations through nested endpoints; see [VILLAGE_RELATIONS.md](VILLAGE_RELATIONS.md).
