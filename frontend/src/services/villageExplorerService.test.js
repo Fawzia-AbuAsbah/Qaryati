@@ -64,7 +64,7 @@ test('mock selection retains the existing service contract without requesting HT
   assert.equal(fetchImpl.mock.callCount(), 0)
 })
 
-test('confirmed public catalogues use anonymous GET requests with the exact optional governorate filter', async t => {
+test('confirmed public catalogues use anonymous GET requests with the exact optional governorate filter', async () => {
   const calls = []
   const service = createVillageExplorerService({ mode: 'api', request: createApiClient({ fetchImpl: (url, init) => {
     const parsed = new URL(url, 'https://frontend.example.test')
