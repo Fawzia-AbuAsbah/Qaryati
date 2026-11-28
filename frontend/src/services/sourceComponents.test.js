@@ -29,7 +29,7 @@ test.before(async () => {
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   })
-  const [panel, apiDetails, sources, reverse, context, hook, integration, list, listService] = await Promise.all([
+  const [panel, apiDetails, sources, reverse, context, hook, integration, list, listService, publicPopulation] = await Promise.all([
     server.ssrLoadModule('/src/components/sources/VillageSourcesPanel.jsx'),
     server.ssrLoadModule('/src/components/ApiVillageDetails.jsx'),
     server.ssrLoadModule('/src/pages/SourcesPage.jsx'),
@@ -39,9 +39,10 @@ test.before(async () => {
     server.ssrLoadModule('/src/services/villageDetailsService.js'),
     server.ssrLoadModule('/src/pages/VillageExplorer.jsx'),
     server.ssrLoadModule('/src/services/villageExplorerService.js'),
+    server.ssrLoadModule('/src/components/PublicPopulationSection.jsx'),
   ])
   components = { Panel: panel.default, View: panel.VillageSourcesView, Details: apiDetails.default,
-    Sources: sources.default, Reverse: reverse.default, Explorer: list.default }
+    Sources: sources.default, Reverse: reverse.default, Explorer: list.default, PublicPopulationView: publicPopulation.PublicPopulationView }
   AuthContext = context.AuthContext; explorer = hook; details = integration.villageDetailsService
   listing = listService.villageExplorerService
 })
@@ -92,13 +93,28 @@ test('actual public Details renders only verified basic fields with honest unsup
   assert.match(html, /Synthetic village/)
   assert.match(html, /معرّف المحافظة/)
   assert.match(html, /اسم المحافظة غير متاح/)
-  assert.match(html, /غير متاحة من الخدمة العامة/)
+  assert.equal(html.includes('بيانات السكان والتاريخ'), false)
   assert.equal(html.includes('data-protected-village-id='), false)
   assert.equal(html.includes('data-village-id='), false)
   assert.equal(html.includes('verification-panel'), false)
   assert.equal(html.includes('conflict-panel'), false)
   assert.equal(html.includes('DRAFT'), false)
   assert.equal(html.includes('<img'), false)
+})
+
+test('public population component renders only approved fields with empty, error and retry states', () => {
+  const ready = render(components.PublicPopulationView, { state: { loading: false, error: null, retry() {}, data: {
+    page: 0, size: 20, totalElements: 1, totalPages: 1, empty: false,
+    items: [{ referenceYear: 2022, referenceDate: '2022-06-01', populationCount: 1250 }],
+  } }, onPage() {} }, session([], { status: 'anonymous', user: null }))
+  assert.match(ready, /2022/); assert.match(ready, /1250/)
+  for (const protectedField of ['sourceId', 'methodology', 'verificationStatus', 'notes']) assert.equal(ready.includes(protectedField), false)
+  const empty = render(components.PublicPopulationView, { state: { loading: false, error: null, retry() {}, data: {
+    page: 0, size: 20, totalElements: 0, totalPages: 0, empty: true, items: [],
+  } }, onPage() {} }, session([], { status: 'anonymous', user: null }))
+  assert.match(empty, /لا تتوفر سجلات سكان عامة مطابقة/)
+  const failure = render(components.PublicPopulationView, { state: { loading: false, error: new Error('network'), retry() {}, data: null }, onPage() {} })
+  assert.match(failure, /إعادة المحاولة/)
 })
 
 function publicDetailHtml(patch = {}) {

@@ -80,11 +80,15 @@ test('public identity availability never grants source permission to anonymous, 
   assert.equal(calls.length, before)
 })
 
-test('basic browse and identity switches are independent', async t => {
+test('basic browse, identity, and the approved public population section are independent', async t => {
   const calls = []
   const request = t.mock.fn(async path => {
     calls.push(path)
     if (path === '/public/governorates') return [{ id: 2, nameAr: 'Governorate', nameEn: null }]
+    if (path === '/public/villages/42/population-records') return {
+      content: [{ referenceYear: 2022, referenceDate: '2022-06-01', populationCount: 1250 }],
+      page: 0, size: 20, totalElements: 1, totalPages: 1,
+    }
     return path.endsWith('/42') ? detailDto : page
   })
   const browse = createVillageExplorerService({ mode: 'api', browsingVerified: true, request })
@@ -96,8 +100,9 @@ test('basic browse and identity switches are independent', async t => {
   await identity.getVillage('42')
   await assert.rejects(noBrowse.listVillages(), { code: 'PUBLIC_CONTRACTS_UNCONFIRMED' })
   assert.equal((await identity.getGovernorates())[0].name, 'Governorate')
-  await assert.rejects(identity.listSection('42', 'population'), { code: 'UNAVAILABLE_SECTION' })
-  assert.deepEqual(calls, ['/public/villages', '/public/villages/42', '/public/governorates'])
+  assert.equal((await identity.listSection('42', 'population')).items[0].populationCount, 1250)
+  assert.deepEqual(calls, ['/public/villages', '/public/villages/42', '/public/governorates',
+    '/public/villages/42/population-records'])
 })
 
 test('Details accepts eleven fields while Explorer and Map still reject detail-shaped collection rows', async t => {

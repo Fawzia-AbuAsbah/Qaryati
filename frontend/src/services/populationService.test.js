@@ -50,7 +50,7 @@ for (const error of [{ status: 400, kind: 'http' }, { status: 403, kind: 'http' 
 
 test('cancellation and session replacement prevent late results', async () => {
   const pending = deferred(), controller = new AbortController()
-  const { service, calls, replaceSession } = fixture({ response: () => pending.promise })
+  const { service, calls } = fixture({ response: () => pending.promise })
   const read = service.list({ villageId: '7' }, { signal: controller.signal })
   assert.equal(calls[0].signal, controller.signal)
   controller.abort()

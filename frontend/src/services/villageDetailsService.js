@@ -4,6 +4,8 @@ import { adaptPublicVillageDetail } from './publicVillageAdapters.js'
 import { createVillageAccess, publicVillageCapabilities, villageDataMode, VillageAccessError } from './villageMode.js'
 import { getVillage as getMockVillage } from './villageService.js'
 import { adaptPublicGovernorateCatalogue, adaptPublicLocalAuthorityCatalogue } from './publicGeographicCatalogueAdapters.js'
+import { adaptPublicPopulationPage, publicPopulationRequest } from './publicPopulationAdapters.js'
+import { publicVillageSectionCapabilities } from './villageMode.js'
 
 function villageId(routeId) {
   try { return toBackendId(routeId) } catch { throw new VillageAccessError('INVALID_VILLAGE_ID') }
@@ -52,12 +54,25 @@ export function createVillageDetailsService({ mode = 'mock', identityVerified = 
     signal?.throwIfAborted()
     return adaptPublicLocalAuthorityCatalogue(dto).items
   }
+  async function getPublicPopulation(routeId, options = {}) {
+    const { page = 0, size = 20, signal } = options
+    signal?.throwIfAborted()
+    const id = villageId(routeId)
+    access.requireApi()
+    if (publicVillageSectionCapabilities.population !== true) throw new VillageAccessError('PUBLIC_POPULATION_UNCONFIRMED')
+    if (Object.keys(options).some(key => !['page', 'size', 'signal'].includes(key))) throw new TypeError('Public population accepts only pagination and cancellation options')
+    const requested = publicPopulationRequest({ page, size })
+    const dto = await request(`/public/villages/${id}/population-records`, { query: requested, signal })
+    signal?.throwIfAborted()
+    return adaptPublicPopulationPage(dto, requested)
+  }
   async function listSection(routeId, _section, { signal } = {}) {
+    if (_section === 'population') return getPublicPopulation(routeId, { signal })
     signal?.throwIfAborted(); villageId(routeId); access.requireApi()
-    // Existing protected Heritage handlers are not public section contracts.
+    // Existing protected handlers are not public section contracts.
     throw new VillageAccessError('UNAVAILABLE_SECTION')
   }
-  return { mode, available: access.available, getVillage, getGovernorates, getLocalAuthorities, listSection }
+  return { mode, available: access.available, getVillage, getGovernorates, getLocalAuthorities, getPublicPopulation, listSection }
 }
 
 export const villageDetailsService = createVillageDetailsService({ mode: villageDataMode })
