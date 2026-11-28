@@ -103,7 +103,7 @@ for (const roles of combinations) {
       assert.equal(state.calls.length - before, allowed ? 1 : 0)
     }
     assert.deepEqual(memberRoutes.map(route => authAccessDecision(state.store.getSnapshot(), route)),
-      [read, write, admin].map(allowed => allowed ? 'allow' : 'forbidden'))
+      [read, read, write, admin].map(allowed => allowed ? 'allow' : 'forbidden'))
   })
 }
 

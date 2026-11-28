@@ -137,7 +137,7 @@ test('nullable fields and partial coordinates stay missing without invented name
   assert.equal(identity.areaKm2, null)
   for (const field of ['governorate', 'localAuthority', 'description', 'status', 'population', 'history', 'images']) assert.equal(Object.hasOwn(identity, field), false)
 })
-test('confirmed public catalogue reads remain separate from the eleven-field identity endpoint', async t => {
+test('confirmed public catalogue reads remain separate from the eleven-field identity endpoint', async () => {
   const calls = []
   const service = createVillageDetailsService({ mode: 'api', request: createApiClient({ fetchImpl: (url, init) => {
     const parsed = new URL(url, 'https://frontend.example.test')
@@ -157,13 +157,36 @@ test('confirmed public catalogue reads remain separate from the eleven-field ide
     ['/api/v1/public/governorates', ''], ['/api/v1/public/local-authorities', '?governorateId=2'], ['/api/v1/public/villages/42', ''],
   ])
 })
-for (const section of ['overviews', 'events', 'culture', 'sites', 'population', 'agriculture', 'community', 'economicActivities', 'not-an-endpoint', '__proto__']) {
+for (const section of ['overviews', 'events', 'culture', 'sites', 'agriculture', 'community', 'economicActivities', 'not-an-endpoint', '__proto__']) {
   test(`unsupported public section ${section} never downloads protected or unapproved records`, async t => {
     const { service, fetchImpl } = fixture(t)
     await assert.rejects(service.listSection('42', section), { code: 'UNAVAILABLE_SECTION' })
     assert.equal(fetchImpl.mock.callCount(), 0)
   })
 }
+test('approved public population uses the exact anonymous endpoint, bounded pagination and strict DTO', async () => {
+  const calls = []
+  const client = createApiClient({ fetchImpl: (url, init) => {
+    const parsed = new URL(url, 'https://frontend.example.test')
+    calls.push({ parsed, init })
+    return json({ content: [{ referenceYear: 2022, referenceDate: '2022-06-01', populationCount: 1250 }],
+      page: 1, size: 10, totalElements: 11, totalPages: 2 })
+  } })
+  const service = createVillageDetailsService({ mode: 'api', request: client })
+  const result = await service.getPublicPopulation('42', { page: 1, size: 10 })
+  assert.deepEqual(result.items, [{ referenceYear: 2022, referenceDate: '2022-06-01', populationCount: 1250 }])
+  assert.deepEqual(calls.map(({ parsed, init }) => [parsed.pathname, parsed.search, init.headers.has('Authorization'), init.credentials]), [
+    ['/api/v1/public/villages/42/population-records', '?page=1&size=10', false, 'omit'],
+  ])
+})
+test('public population rejects expanded payloads and does not fall back to protected or mock requests', async t => {
+  const fetchImpl = t.mock.fn(() => json({ content: [{ referenceYear: 2022, referenceDate: null, populationCount: 1250, sourceId: 9 }], page: 0, size: 20, totalElements: 1, totalPages: 1 }))
+  const mockGet = t.mock.fn(() => { throw new Error('Do not fall back to mock data') })
+  const service = createVillageDetailsService({ mode: 'api', request: createApiClient({ fetchImpl }), mockGet })
+  await assert.rejects(service.getPublicPopulation('42'), TypeError)
+  assert.equal(fetchImpl.mock.callCount(), 1)
+  assert.equal(mockGet.mock.callCount(), 0)
+})
 for (const status of [400, 401, 403, 429, 500]) {
   test(`identity HTTP ${status} remains an error without automatic retry or mock fallback`, async t => {
     const { service, fetchImpl, mockGet } = fixture(t, () => new Response('', { status }))
