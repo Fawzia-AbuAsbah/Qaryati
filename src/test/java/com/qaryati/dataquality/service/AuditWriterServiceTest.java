@@ -175,6 +175,9 @@ class AuditWriterServiceTest {
                 () -> new EconomicActivityAuditSnapshot(1L, "Activity", "INVALID"));
         assertThrows(IllegalArgumentException.class,
                 () -> new CommunityFacilityAuditSnapshot(1L, "Facility", "SCHOOL", BigDecimal.ONE, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new VillageAuditSnapshot(1L, null, "Village", null, BigDecimal.ONE, null,
+                        null, null, "DRAFT"));
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             var writer = context.getBean(AuditWriter.class);
             var snapshot = new AgriculturalProductAuditSnapshot("Olives", null, "CROP");
@@ -198,6 +201,40 @@ class AuditWriterServiceTest {
                 Arrays.stream(EconomicActivityAuditSnapshot.class.getRecordComponents()).map(c -> c.getName()).toList());
         assertEquals(List.of("villageId", "name", "facilityType", "latitude", "longitude"),
                 Arrays.stream(CommunityFacilityAuditSnapshot.class.getRecordComponents()).map(c -> c.getName()).toList());
+        assertEquals(List.of("governorateId", "localAuthorityId", "nameAr", "nameEn", "latitude", "longitude",
+                        "elevationM", "areaKm2", "status"),
+                Arrays.stream(VillageAuditSnapshot.class.getRecordComponents()).map(c -> c.getName()).toList());
+    }
+
+    @Test
+    void mapsVillageSnapshotsAndUsesAnExplicitSoftArchiveReason() {
+        var before = new VillageAuditSnapshot(1L, 2L, "Village", "English",
+                new BigDecimal("31.500000"), new BigDecimal("35.200000"),
+                new BigDecimal("-430.25"), new BigDecimal("12.345"), "DRAFT");
+        var after = new VillageAuditSnapshot(1L, null, "Renamed", null,
+                null, null, null, new BigDecimal("12.345"), "DRAFT");
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            authenticate(context);
+            var writer = context.getBean(AuditWriter.class);
+            writer.recordVillage(15L, AuditAction.CREATE, null, before);
+            writer.recordVillage(15L, AuditAction.UPDATE, before, after);
+            writer.recordVillage(15L, AuditAction.DELETE, after, null);
+
+            var logs = ArgumentCaptor.forClass(AuditLog.class);
+            verify(context.getBean(AuditLogRepository.class), times(3)).save(logs.capture());
+            assertEquals(List.of("CREATE", "UPDATE", "DELETE"),
+                    logs.getAllValues().stream().map(AuditLog::getAction).toList());
+            assertTrue(logs.getAllValues().stream().allMatch(log -> log.getEntityType().equals("VILLAGE")
+                    && log.getEntityId().equals(15L)));
+            assertEquals("Village archived (soft delete)", logs.getAllValues().get(2).getReason());
+            assertFalse(logs.getAllValues().get(0).getAfterData().containsKey("nameOrigin"));
+            assertFalse(logs.getAllValues().get(0).getAfterData().containsKey("locationDescription"));
+            assertEquals(Map.of("governorateId", 1L, "localAuthorityId", 2L, "nameAr", "Village",
+                    "nameEn", "English", "latitude", new BigDecimal("31.500000"),
+                    "longitude", new BigDecimal("35.200000"), "elevationM", new BigDecimal("-430.25"),
+                    "areaKm2", new BigDecimal("12.345"), "status", "DRAFT"),
+                    logs.getAllValues().get(0).getAfterData());
+        }
     }
 
     private void assertSnapshotMapping(AuditAction action, AuditSnapshot before, AuditSnapshot after,

@@ -26,6 +26,9 @@ public interface AuditWriter {
     /** REQUIRED; CREATE after only, UPDATE both, DELETE before only. */
     void recordCommunityFacility(Long facilityId, AuditAction action,
             CommunityFacilityAuditSnapshot before, CommunityFacilityAuditSnapshot after);
+    /** REQUIRED; DELETE represents a soft archive and records an explicit archive reason. */
+    void recordVillage(Long villageId, AuditAction action,
+            VillageAuditSnapshot before, VillageAuditSnapshot after);
     /**
      * Joins the caller's transaction (REQUIRED). The owning service must place its
      * mutation and this call in one transaction and propagate failures for atomic rollback.

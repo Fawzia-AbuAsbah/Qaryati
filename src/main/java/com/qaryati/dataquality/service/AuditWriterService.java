@@ -9,6 +9,7 @@ import com.qaryati.dataquality.api.AgriculturalProductAuditSnapshot;
 import com.qaryati.dataquality.api.VillageAgricultureAuditSnapshot;
 import com.qaryati.dataquality.api.EconomicActivityAuditSnapshot;
 import com.qaryati.dataquality.api.CommunityFacilityAuditSnapshot;
+import com.qaryati.dataquality.api.VillageAuditSnapshot;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashMap;
@@ -189,6 +190,34 @@ public class AuditWriterService implements AuditWriter {
             data.put("latitude", value.latitude());
             data.put("longitude", value.longitude());
         }
+        return data;
+    }
+
+    @Override @Transactional
+    public void recordVillage(Long villageId, AuditAction action,
+            VillageAuditSnapshot before, VillageAuditSnapshot after) {
+        requireCrudState(action, before, after, "village");
+        String reason = action == AuditAction.DELETE
+                ? "Village archived (soft delete)"
+                : "Domain record " + action.name();
+        auditLogService.record("VILLAGE", villageId, action.name(), villageSnapshot(before),
+                villageSnapshot(after), reason);
+    }
+
+    private Map<String, Object> villageSnapshot(VillageAuditSnapshot value) {
+        if (value == null) return null;
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("governorateId", value.governorateId());
+        if (value.localAuthorityId() != null) data.put("localAuthorityId", value.localAuthorityId());
+        data.put("nameAr", value.nameAr());
+        if (value.nameEn() != null) data.put("nameEn", value.nameEn());
+        if (value.latitude() != null) {
+            data.put("latitude", value.latitude());
+            data.put("longitude", value.longitude());
+        }
+        if (value.elevationM() != null) data.put("elevationM", value.elevationM());
+        if (value.areaKm2() != null) data.put("areaKm2", value.areaKm2());
+        data.put("status", value.status());
         return data;
     }
 

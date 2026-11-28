@@ -2,6 +2,9 @@ package com.qaryati.village.service;
 
 import com.qaryati.common.exception.DuplicateResourceException;
 import com.qaryati.common.exception.ResourceNotFoundException;
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
+import com.qaryati.dataquality.api.VillageAuditSnapshot;
 import com.qaryati.village.dto.PublicVillageDetailResponse;
 import com.qaryati.village.dto.PublicVillageResponse;
 import com.qaryati.village.dto.VillageRequest;
@@ -42,24 +45,27 @@ public class VillageService {
     private final LocalAuthorityRepository localAuthorityRepository;
     private final VillageMapper mapper;
     private final Clock clock;
+    private final AuditWriter audits;
 
     @Autowired
     public VillageService(VillageRepository repository,
                           GovernorateRepository governorateRepository,
                           LocalAuthorityRepository localAuthorityRepository,
-                          VillageMapper mapper) {
-        this(repository, governorateRepository, localAuthorityRepository, mapper, Clock.systemUTC());
+                          VillageMapper mapper,
+                          AuditWriter audits) {
+        this(repository, governorateRepository, localAuthorityRepository, mapper, Clock.systemUTC(), audits);
     }
 
     VillageService(VillageRepository repository,
                    GovernorateRepository governorateRepository,
                    LocalAuthorityRepository localAuthorityRepository,
-                   VillageMapper mapper, Clock clock) {
+                   VillageMapper mapper, Clock clock, AuditWriter audits) {
         this.repository = repository;
         this.governorateRepository = governorateRepository;
         this.localAuthorityRepository = localAuthorityRepository;
         this.mapper = mapper;
         this.clock = clock;
+        this.audits = audits;
     }
 
     @Transactional
@@ -76,7 +82,9 @@ public class VillageService {
         Instant now = currentInstant();
         village.setCreatedAt(now);
         village.setUpdatedAt(now);
-        return mapper.toResponse(saveAndFlush(village));
+        Village saved = saveAndFlush(village);
+        audits.recordVillage(saved.getId(), AuditAction.CREATE, null, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -195,10 +203,13 @@ public class VillageService {
         LocalAuthority authority = resolveAuthority(request.localAuthorityId(), existingGovernorate);
         validateUniqueName(existingGovernorate, request.nameAr(), id);
 
+        VillageAuditSnapshot before = snapshot(village);
         mapper.updateEntity(request, village);
         village.setLocalAuthority(authority);
         village.setUpdatedAt(currentInstant());
-        return mapper.toResponse(saveAndFlush(village));
+        Village saved = saveAndFlush(village);
+        audits.recordVillage(saved.getId(), AuditAction.UPDATE, before, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -208,10 +219,12 @@ public class VillageService {
         if (village.getArchivedAt() != null) {
             return;
         }
+        VillageAuditSnapshot before = snapshot(village);
         Instant now = currentInstant();
         village.setArchivedAt(now);
         village.setUpdatedAt(now);
         saveAndFlush(village);
+        audits.recordVillage(id, AuditAction.DELETE, before, null);
     }
 
     private void validateVillageId(Long id) {
@@ -266,5 +279,12 @@ public class VillageService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Village write conflicts with database constraints");
         }
+    }
+
+    private VillageAuditSnapshot snapshot(Village village) {
+        return new VillageAuditSnapshot(village.getGovernorate().getId(),
+                village.getLocalAuthority() == null ? null : village.getLocalAuthority().getId(),
+                village.getNameAr(), village.getNameEn(), village.getLatitude(), village.getLongitude(),
+                village.getElevationM(), village.getAreaKm2(), village.getStatus().name());
     }
 }
