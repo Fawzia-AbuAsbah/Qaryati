@@ -423,6 +423,54 @@ Sources: [public controller](../../src/main/java/com/qaryati/heritage/controller
 [public service](../../src/main/java/com/qaryati/heritage/service/PublicHeritageService.java),
 [public DTOs](../../src/main/java/com/qaryati/heritage/dto).
 
+### Phase 6.4-A: public History and Heritage frontend
+
+Explicit API mode now enables four individual capabilities: `historicalOverview`,
+`historicalEvents`, `heritageSites` and `culturalHeritage`. `richSections` remains
+false; no unrelated contract is approved. Mock mode remains the default, uses the
+existing mock Village Details page and does not request these backend routes.
+
+The API Village Details page renders نبذة تاريخية, الأحداث التاريخية, المواقع
+التراثية and التراث الثقافي once each, alongside the existing Population section.
+It reuses `detail-panel`, `heritage-record`, pagination buttons and `PageState`.
+The agriculture/community/economic placeholder remains. Protected panels and
+authentication are unchanged; this phase adds no review or mutation UI.
+
+`publicHeritageService` uses the existing `apiClient` with canonical positive
+village IDs, no token/Authorization header and `credentials: omit`. Overview sends
+no query; collections send only zero-based `page` and `size` (defaults 0 and 20).
+Authentication, sort, filter and other unsupported options are rejected before HTTP.
+There is no protected-endpoint or mock-data fallback, and HTTP/network/malformed
+JSON errors retain the client's existing normalization.
+
+Dedicated public adapters require the exact record/envelope keys above and the
+actual production enums. They preserve nullable overview/site description/date
+fields and reject missing, expanded or inconsistent DTOs. Event precision follows
+`EventDateValidator`: EXACT requires only `eventDate`; YEAR only `yearFrom`;
+PERIOD requires ordered `yearFrom`/`yearTo`; UNKNOWN requires all three to be null.
+Years are 1–2200 where the entity uses year fields. Exact dates retain Java
+LocalDate ISO strings, including signed/expanded years, without JavaScript Date
+conversion or chronological sorting. Known site/cultural enums have Arabic labels.
+Required publication text cannot be blank. Public records acquire no synthetic IDs.
+Page totals must be safe JavaScript integers, agree with the content length and
+requested page/size, and respect backend size/offset bounds.
+
+Each section owns an independent external store using the existing latest-request
+runner. Loading clears stale content; failures show safe Arabic messages and a
+section-only GET retry. A 404 is an unavailable-village error, distinct from a
+successful null overview or empty page. Each collection preserves server order and
+totals with independent pagination. Out-of-range pages offer an explicit return to
+page zero; they do not silently refetch. Village-specific component keys recreate
+all section stores at page zero. Cleanup aborts old requests, and late successes or
+failures are suppressed even if a transport ignores cancellation.
+
+Editorial fields render through React text interpolation, never raw HTML. The
+public allowlist still requires editorial review of the text's meaning. No source,
+review, audit, coordinate or condition-note metadata is expected or displayed.
+Frontend tests exercise adapters, Fetch options, authentication separation, stores,
+SSR output and button callbacks. SSR does not execute browser effects; these checks
+are not browser end-to-end tests or evidence of live backend/database integration.
+
 ### Existing protected Population and Heritage CRUD
 
 F4 Population filter update: source reviewed on `Fawzia/final-integration`, based

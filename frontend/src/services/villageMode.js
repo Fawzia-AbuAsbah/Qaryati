@@ -7,7 +7,8 @@ export const publicVillageCapabilities = Object.freeze({
 })
 
 // Individual approved sections are explicit; richSections is not a blanket approval.
-export const publicVillageSectionCapabilities = Object.freeze({ population: true })
+export const publicVillageSectionCapabilities = Object.freeze({ population: true,
+  historicalOverview: true, historicalEvents: true, heritageSites: true, culturalHeritage: true })
 export const villageDataMode = import.meta.env?.VITE_VILLAGE_EXPLORER_MODE?.trim() || 'mock'
 
 export class VillageAccessError extends Error {
