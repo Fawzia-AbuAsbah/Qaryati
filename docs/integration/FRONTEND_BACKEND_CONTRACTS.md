@@ -35,9 +35,9 @@ No environment is approved for execution by this document.
 
 [SecurityConfig](../../src/main/java/com/qaryati/security/config/SecurityConfig.java#L19)
 enables method security, disables CSRF for stateless Bearer authentication and
-creates no authentication session. Its only anonymous allowlist is POST login
-and the two public Village GET patterns plus the two exact public geographic
-catalogue collection GETs below. Invalid Bearer headers are still
+creates no authentication session. Its anonymous allowlist is POST login and
+the explicit public Village, geographic catalogue, Population and History/Heritage
+GET routes documented below. Invalid Bearer headers are still
 authenticated and rejected even on otherwise public routes. Do not attach an
 expired token to public browsing requests.
 
@@ -368,6 +368,62 @@ Both requests reject unknown fields. PUT replaces optional scalars; neither set
 of handlers creates reciprocal relations or offers public nested routes.
 
 ## 5. Population and Heritage/historical sections
+
+### Phase 6.3: public History and Heritage backend
+
+These exact GET routes are anonymous. Authenticated roles, including ADMIN, receive
+the same public projections. Other methods and protected routes gain no anonymous access.
+Invalid Bearer headers retain the existing authentication failure behavior.
+
+| Route under `/api/v1/public/villages/{villageId}` | Exact public record fields |
+| --- | --- |
+| `/historical-overview` | `overview:string?` |
+| `/historical-events` | `title:string`, `description:string`, `eventDate:date?`, `yearFrom:int?`, `yearTo:int?`, `datePrecision:DatePrecision` |
+| `/heritage-sites` | `name:string`, `siteType:HeritageSiteType`, `description:string?` |
+| `/cultural-heritage` | `name:string`, `heritageType:CulturalHeritageType`, `description:string` |
+
+Every request independently requires a VERIFIED, unarchived parent village and
+exactly VERIFIED children. Missing, archived and unverified parents produce the
+same structured 404 (`Village not found`), before a child query. Approval makes
+an otherwise eligible child visible; reopening withdraws it. Parent archival or
+loss of VERIFIED status overrides child approval on subsequent request snapshots.
+
+Overview is an unpaged singleton: an eligible village without an approved overview
+returns `200 {"overview":null}`. It accepts no query parameters. Collections accept
+only `page` and `size`, using the five-field Public Population envelope:
+`{"content":[],"page":0,"size":20,"totalElements":0,"totalPages":0}`.
+Page indices are zero-based, size is 1-100, and ordering is ID ascending.
+Blank page/size values use their defaults, as in existing defaulted public pagination;
+duplicate values are rejected even when equal, following public catalogue duplicate
+filter validation. Malformed numbers, nonpositive village IDs, unsupported parameters,
+negative pages and `(long) page * size > Integer.MAX_VALUE` return structured 400.
+An out-of-range page is 200 with empty content and actual totals.
+
+Dedicated DTO constructor queries project only these fields and apply village and
+VERIFIED predicates before paging/counting. Collection count queries use the same
+predicates. A read-only REQUIRED REPEATABLE_READ service transaction covers parent
+lookup, child rows and totals. There are no write locks, and no snapshot guarantee
+across separate pagination requests. Snapshot configuration and query-contract tests
+are database-free. Hibernate also validates the projection, sorted and count queries
+against offline entity metadata, with JDBC metadata/schema access disabled and a
+connection provider that fails before JDBC access. This does not start the application
+or execute SQL; actual PostgreSQL execution/concurrency remain unverified.
+
+Null keys and existing enum/date precision conventions are preserved. No child IDs,
+redundant village IDs, sources/citations, status, reviewers, audit data, review tokens,
+hashes, internal timestamps, site coordinates or condition notes are included.
+Editorial review remains necessary: allowed free text can itself contain sensitive
+information. A DTO allowlist does not sanitize or approve the meaning of that text.
+
+Phase 6.2-B protected review/verify/reopen contracts and existing public Population,
+Village and catalogue contracts remain unchanged. These backend routes do not enable
+frontend section capabilities; frontend integration belongs to Phase 6.4.
+
+Sources: [public controller](../../src/main/java/com/qaryati/heritage/controller/PublicHeritageController.java),
+[public service](../../src/main/java/com/qaryati/heritage/service/PublicHeritageService.java),
+[public DTOs](../../src/main/java/com/qaryati/heritage/dto).
+
+### Existing protected Population and Heritage CRUD
 
 F4 Population filter update: source reviewed on `Fawzia/final-integration`, based
 on `4e2d137`. This update does not claim a live integration or database test run.

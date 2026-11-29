@@ -7,6 +7,17 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Internal persistence only. Service enforces authorization and visibility. */
 public interface HeritageSiteRepository extends JpaRepository<HeritageSite, Long> {
+    @org.springframework.data.jpa.repository.Query(value = """
+            select new com.qaryati.heritage.dto.PublicHeritageSiteResponse(e.name, e.siteType, e.description)
+            from HeritageSite e where e.villageId = :villageId
+            and e.verificationStatus = com.qaryati.heritage.entity.VerificationStatus.VERIFIED
+            """, countQuery = """
+            select count(e) from HeritageSite e where e.villageId = :villageId
+            and e.verificationStatus = com.qaryati.heritage.entity.VerificationStatus.VERIFIED
+            """)
+    Page<com.qaryati.heritage.dto.PublicHeritageSiteResponse> findPublicSitesByVillageId(
+            @org.springframework.data.repository.query.Param("villageId") Long villageId, Pageable pageable);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select e from HeritageSite e where e.id = :id")
     Optional<HeritageSite> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);

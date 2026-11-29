@@ -7,6 +7,17 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Internal persistence only; callers must enforce authorization and visibility before activation. */
 public interface CulturalHeritageRepository extends JpaRepository<CulturalHeritage, Long> {
+    @org.springframework.data.jpa.repository.Query(value = """
+            select new com.qaryati.heritage.dto.PublicCulturalHeritageResponse(e.name, e.heritageType, e.description)
+            from CulturalHeritage e where e.villageId = :villageId
+            and e.verificationStatus = com.qaryati.heritage.entity.VerificationStatus.VERIFIED
+            """, countQuery = """
+            select count(e) from CulturalHeritage e where e.villageId = :villageId
+            and e.verificationStatus = com.qaryati.heritage.entity.VerificationStatus.VERIFIED
+            """)
+    Page<com.qaryati.heritage.dto.PublicCulturalHeritageResponse> findPublicCultureByVillageId(
+            @org.springframework.data.repository.query.Param("villageId") Long villageId, Pageable pageable);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select e from CulturalHeritage e where e.id = :id")
     Optional<CulturalHeritage> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);

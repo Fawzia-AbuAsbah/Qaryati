@@ -7,6 +7,15 @@ import org.springframework.data.domain.*;
 
 /** Internal persistence only. Callers must eventually enforce authorization and visibility. */
 public interface VillageHistoryRepository extends JpaRepository<VillageHistory, Long> {
+    /** Public projection only; the owning public service independently gates parent eligibility. */
+    @org.springframework.data.jpa.repository.Query("""
+            select new com.qaryati.heritage.dto.PublicHistoricalOverviewResponse(e.overview)
+            from VillageHistory e where e.villageId = :villageId
+            and e.verificationStatus = com.qaryati.heritage.entity.VerificationStatus.VERIFIED
+            """)
+    Optional<com.qaryati.heritage.dto.PublicHistoricalOverviewResponse> findPublicOverviewByVillageId(
+            @org.springframework.data.repository.query.Param("villageId") Long villageId);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select e from VillageHistory e where e.id = :id")
     Optional<VillageHistory> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
