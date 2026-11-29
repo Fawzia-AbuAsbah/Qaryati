@@ -471,6 +471,86 @@ Frontend tests exercise adapters, Fetch options, authentication separation, stor
 SSR output and button callbacks. SSR does not execute browser effects; these checks
 are not browser end-to-end tests or evidence of live backend/database integration.
 
+### Phase 6.4-B: ADMIN History and Heritage review UI
+
+`/heritage-verification` is a protected ADMIN member page. Its navigation link is
+visible only in explicit API mode with `heritageAdminCapability` and a confirmed,
+current ADMIN role from `/auth/me`. Direct routing uses the existing `RequireAuth`
+guard, and the page/service repeat the same role/capability check. ADMIN alone is
+sufficient. Mock mode remains the default and offers no simulated review/mutation.
+The existing authentication decision functions and VILLAGE verification/conflict
+workflows are unchanged; the member-route and safe login-return lists add only this
+application route.
+
+The village picker uses protected `GET /villages` with zero-based page/size,
+optional search (maximum 180 characters) and ID ascending ordering. It also accepts
+a canonical positive village ID to find records whose parent is absent from the
+active picker, including archived villages. Protected module lists use page/size
+and `villageId`; only Cultural Heritage additionally supports `heritageType` and
+`verificationStatus`. Selection changes reset record paging and clear review data.
+
+The four module bases are `/village-historical-overviews`, `/historical-events`,
+`/heritage-sites` and `/cultural-heritage`, under `/api/v1`. Their ADMIN-only workflow:
+
+| Request | Body | Successful response |
+| --- | --- | --- |
+| `GET /{id}/review` | none | `{"record":<protected DTO>,"reviewToken":"<64 lowercase hex>"}` |
+| `POST /{id}/verify` | `{"reviewToken":"<displayed review token>"}` | same envelope; status VERIFIED |
+| `POST /{id}/reopen` | `{"reviewToken":"<displayed review token>","reason":"..."}` | same envelope; status DRAFT |
+
+The review envelope and exact module-specific record fields are validated, including
+record/village identity, enums, explicit nullable fields and source IDs. Dedicated
+adapters preserve editorial whitespace/blank legacy content rather than normalizing
+what the ADMIN sees. Historical dates retain LocalDate precision without timezone
+conversion. Supported legacy nonpositive source IDs are shown for repair and never
+used as source-request paths. Corrupt associations that the backend cannot review
+still require separate remediation.
+
+Source IDs come from the reviewed record. Existing protected `GET /sources` and its
+adapter supply source metadata; only matching entries are shown through the existing
+escaped-text `SourceDetails` component. Missing/invalid references and source-load
+errors are explicit. A linked source is not proof of reliability. Approval is gated
+on loaded metadata for all positive linked source IDs and an explicit confirmation
+of the displayed content/sources. Backend validation remains authoritative for parent
+eligibility, sources, content readiness and concurrency. No publication is promised
+solely because a child became VERIFIED.
+
+Reopening supports VERIFIED, UNDER_REVIEW, REJECTED and DISPUTED, requires a nonblank
+reason and confirmation of withdrawal, and does not depend on parent eligibility or
+successful source metadata loading. The backend declares no reason-length maximum;
+the frontend invents none, matches Java nonblank whitespace rules and preserves the submitted reason. This UI adds no CRUD
+editing or source mutation.
+
+Tokens remain only in transient state, never URLs, browser storage, logs or DOM
+attributes. Mutations bind the original selected module, village, record, token and
+authenticated session. A synchronous submission guard prevents duplicate POSTs.
+Success displays the validated returned status, discards the returned token and
+requires a fresh GET review/confirmation for another mutation. Reopen clears its
+submitted reason. A protected-list GET refresh follows success, but its failure
+never replaces confirmed success or causes a POST retry. The four public sections
+have no shared application cache to invalidate; already-open public views need a
+new GET to observe changed eligibility.
+
+All POST failures invalidate the review. The five-field backend error envelope has
+no distinct stale-token machine code: HTTP 409 can also mean status/source/content/
+parent eligibility conflicts, so the UI gives general conflict guidance. Network,
+server and malformed-success failures describe an uncertain outcome and require an
+explicit GET before another mutation. No POST is retried automatically and no
+replacement token is fetched for automatic approval of unseen content.
+
+GET runners cancel obsolete reads and suppress late results. Selection changes or
+unmount also detach mutations from the UI; abort is not evidence of server rollback.
+Role/session changes fail closed, redact snapshots and unmount/dispose the old
+workspace. A service-instance React key also resets the village picker's local
+search/page/selection when a confirmed profile/session is replaced. Any 401/403 on this service additionally revokes its local access,
+notifies the workspace and cancels its pending work. The user is asked to refresh
+effective roles or sign in again. Existing authenticated request generation checks remain in force.
+No public or mock fallback is used.
+
+Tests exercise strict contracts, the authenticated client, session/selection stores,
+real JSX SSR, route/navigation guards and callbacks. They do not establish browser
+end-to-end behavior, backend integration, database persistence or rollback.
+
 ### Existing protected Population and Heritage CRUD
 
 F4 Population filter update: source reviewed on `Fawzia/final-integration`, based
