@@ -56,7 +56,9 @@ public class DataConflictService {
             );
         }
 
-        if (!villageExistsRepository.existsById(request.entityId())) {
+        // Serializes with canonical village verification, which rejects unresolved conflicts.
+        // Creation semantics are unchanged: conflicts may still be raised for any existing village.
+        if (villageExistsRepository.lockForUpdate(request.entityId()).isEmpty()) {
             throw new NoSuchElementException(
                     "Village not found: " + request.entityId()
             );

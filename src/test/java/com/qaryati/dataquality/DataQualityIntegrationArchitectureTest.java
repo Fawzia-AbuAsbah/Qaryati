@@ -26,7 +26,9 @@ class DataQualityIntegrationArchitectureTest {
                         AgriculturalProductAuditSnapshot.class.getName(), VillageAgricultureAuditSnapshot.class.getName(),
                         EconomicActivityAuditSnapshot.class.getName(), CommunityFacilityAuditSnapshot.class.getName(),
                         VillageAuditSnapshot.class.getName(), HeritageVerificationAction.class.getName(),
-                        HeritageVerificationAuditSnapshot.class.getName()),
+                        HeritageVerificationAuditSnapshot.class.getName(),
+                        VillageSourceLink.class.getName(), VillageVerificationAction.class.getName(),
+                        VillageVerificationAuditSnapshot.class.getName(), VillageVerificationSupport.class.getName()),
                 module.getNamedInterfaces().getByName("integration").orElseThrow()
                         .asJavaClasses().map(type -> type.getName()).collect(Collectors.toSet()));
         assertTrue(module.isExposed(CulturalHeritageSourceLinks.class));
@@ -54,6 +56,9 @@ class DataQualityIntegrationArchitectureTest {
         assertFalse(module.isExposed(com.qaryati.dataquality.repository.HeritageSiteSourceLinkRepository.class));
         assertFalse(module.isExposed(com.qaryati.dataquality.service.EventSourceLinksService.class));
         assertFalse(module.isExposed(com.qaryati.dataquality.repository.EventSourceLinkRepository.class));
+        assertTrue(module.isExposed(VillageVerificationSupport.class));
+        assertFalse(module.isExposed(com.qaryati.dataquality.service.VillageVerificationSupportService.class));
+        assertFalse(module.isExposed(com.qaryati.dataquality.repository.VillageExistsRepository.class));
         assertFalse(module.isExposed(SourceLookupService.class));
         assertFalse(module.isExposed(AuditWriterService.class));
     }

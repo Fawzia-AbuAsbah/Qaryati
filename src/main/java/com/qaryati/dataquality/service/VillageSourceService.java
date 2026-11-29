@@ -86,9 +86,15 @@ public class VillageSourceService {
             );
         }
 
-        if (!villageExistsRepository.existsById(villageId)) {
-            throw new NoSuchElementException(
-                    "Village not found: " + villageId
+        // Same village row lock as Village edits and canonical verification: a link cannot be
+        // added to a VERIFIED/archived village or slip in between review and approval.
+        var village = villageExistsRepository.lockForUpdate(villageId)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Village not found: " + villageId
+                ));
+        if (!village.editableDraft()) {
+            throw new IllegalStateException(
+                    "Sources can only be linked to unarchived DRAFT villages"
             );
         }
 

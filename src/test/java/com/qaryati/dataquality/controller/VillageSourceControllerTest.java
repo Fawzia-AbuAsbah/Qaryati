@@ -22,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.hamcrest.Matchers.aMapWithSize;
 import static org.mockito.Mockito.*;
@@ -43,8 +44,19 @@ class VillageSourceControllerTest {
     @MockitoBean LoginRateLimitService rateLimits;
 
     @BeforeEach void referencesExist() {
-        when(villages.existsById(1L)).thenReturn(true);
+        when(villages.lockForUpdate(1L)).thenReturn(Optional.of(new VillageExistsRepository.LockedVillage("DRAFT", false)));
         when(sources.existsById(5L)).thenReturn(true);
+    }
+
+    @ParameterizedTest @WithMockUser(roles = "EDITOR")
+    @org.junit.jupiter.params.provider.CsvSource({"VERIFIED,false", "DRAFT,true"})
+    void linkingToVerifiedOrArchivedVillagesReturns409WithoutInsertOrAudit(String status, boolean archived) throws Exception {
+        when(villages.lockForUpdate(1L)).thenReturn(Optional.of(new VillageExistsRepository.LockedVillage(status, archived)));
+        mvc.perform(post("/api/v1/villages/1/sources").contentType("application/json")
+                        .content("{\"sourceId\":5,\"claimNote\":\"note\"}"))
+                .andExpect(status().isConflict());
+        verify(links, never()).insertIfAbsent(any(), any(), any());
+        verifyNoInteractions(audits);
     }
 
     @ParameterizedTest

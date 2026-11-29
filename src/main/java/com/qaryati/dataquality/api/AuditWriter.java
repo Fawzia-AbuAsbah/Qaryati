@@ -38,6 +38,9 @@ public interface AuditWriter {
     /** REQUIRED; DELETE represents a soft archive and records an explicit archive reason. */
     void recordVillage(Long villageId, AuditAction action,
             VillageAuditSnapshot before, VillageAuditSnapshot after);
+    /** REQUIRED; VERIFY is stored as VERIFY, REOPEN as UPDATE with the mandatory reason. */
+    void recordVillageVerification(Long villageId, VillageVerificationAction action,
+            VillageVerificationAuditSnapshot before, VillageVerificationAuditSnapshot after, String reason);
     /**
      * Joins the caller's transaction (REQUIRED). The owning service must place its
      * mutation and this call in one transaction and propagate failures for atomic rollback.
