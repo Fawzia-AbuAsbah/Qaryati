@@ -8,7 +8,7 @@ import java.util.Objects;
 @Entity
 @Table(name = "cultural_heritage", schema = "public", uniqueConstraints =
         @UniqueConstraint(columnNames = {"village_id", "name", "heritage_type"}))
-public class CulturalHeritage {
+public class CulturalHeritage implements VerifiableHeritage {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @NotNull @Column(name = "village_id", nullable = false, updatable = false)
@@ -25,6 +25,19 @@ public class CulturalHeritage {
     private VerificationStatus verificationStatus = VerificationStatus.DRAFT;
 
     protected CulturalHeritage() {}
+
+    @Override
+    public void verifyDraft() {
+        requireDraftMutation();
+        verificationStatus = VerificationStatus.VERIFIED;
+    }
+
+    @Override
+    public void reopenForRevision() {
+        if (verificationStatus == null || verificationStatus == VerificationStatus.DRAFT)
+            throw new IllegalStateException("Only non-draft cultural heritage may be reopened");
+        verificationStatus = VerificationStatus.DRAFT;
+    }
 
     public static CulturalHeritage draft(CulturalHeritageRequest request) {
         if (request == null) throw new IllegalArgumentException("Cultural heritage request is required");

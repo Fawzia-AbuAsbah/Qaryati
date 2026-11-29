@@ -13,7 +13,7 @@ import org.hibernate.generator.EventType;
 @Entity
 @Table(name = "historical_events", schema = "public")
 @ValidEventDate
-public class HistoricalEvent implements EventDateFields {
+public class HistoricalEvent implements EventDateFields, VerifiableHeritage {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @NotNull @Column(name = "village_id", nullable = false, updatable = false)
@@ -38,6 +38,19 @@ public class HistoricalEvent implements EventDateFields {
     private Instant createdAt;
 
     protected HistoricalEvent() {}
+
+    @Override
+    public void verifyDraft() {
+        requireDraftMutation();
+        verificationStatus = VerificationStatus.VERIFIED;
+    }
+
+    @Override
+    public void reopenForRevision() {
+        if (verificationStatus == null || verificationStatus == VerificationStatus.DRAFT)
+            throw new IllegalStateException("Only non-draft events may be reopened");
+        verificationStatus = VerificationStatus.DRAFT;
+    }
 
     public static HistoricalEvent draft(HistoricalEventRequest request) {
         HistoricalEvent event = new HistoricalEvent();

@@ -2,6 +2,15 @@ package com.qaryati.dataquality.api;
 
 /** Synchronous audit append using the current authenticated, enabled database user. */
 public interface AuditWriter {
+    /** REQUIRED transitions; failures must propagate to the owning mutation transaction. */
+    void recordVillageHistoryVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason);
+    void recordHistoricalEventVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason);
+    void recordHeritageSiteVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason);
+    void recordCulturalHeritageVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason);
     /** REQUIRED; complete exact text snapshots, CREATE after only, UPDATE both, DELETE before only. */
     void recordCulturalHeritage(Long culturalHeritageId, AuditAction action,
             CulturalHeritageAuditSnapshot before, CulturalHeritageAuditSnapshot after);

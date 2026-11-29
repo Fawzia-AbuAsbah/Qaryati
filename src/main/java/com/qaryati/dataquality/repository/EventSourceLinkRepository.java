@@ -11,9 +11,15 @@ public class EventSourceLinkRepository {
     public EventSourceLinkRepository(EntityManager entityManager) { this.entityManager = entityManager; }
 
     public boolean eventExists(Long eventId, boolean lock) {
-        return !entityManager.createNativeQuery("SELECT id FROM public.historical_events WHERE id = :id"
-                + (lock ? " FOR UPDATE" : ""))
-                .setParameter("id", eventId).getResultList().isEmpty();
+        // All integration writes acquire the same row lock as Heritage CRUD/verification.
+        // Recheck persisted status under that lock; caller-side snapshots alone are insufficient.
+        List<?> rows = entityManager.createNativeQuery(lock
+                ? "SELECT verification_status FROM public.historical_events WHERE id = :id FOR UPDATE"
+                : "SELECT id FROM public.historical_events WHERE id = :id")
+                .setParameter("id", eventId).getResultList();
+        if (lock && !rows.isEmpty() && !"DRAFT".equals(rows.getFirst()))
+            throw new IllegalStateException("Source associations may only be changed on DRAFT records");
+        return !rows.isEmpty();
     }
 
     public List<Long> sourceIds(Long eventId) {

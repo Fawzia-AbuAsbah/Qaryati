@@ -25,7 +25,8 @@ class DataQualityIntegrationArchitectureTest {
                         HeritageSiteSourceLinks.class.getName(), HeritageSiteAuditSnapshot.class.getName(),
                         AgriculturalProductAuditSnapshot.class.getName(), VillageAgricultureAuditSnapshot.class.getName(),
                         EconomicActivityAuditSnapshot.class.getName(), CommunityFacilityAuditSnapshot.class.getName(),
-                        VillageAuditSnapshot.class.getName()),
+                        VillageAuditSnapshot.class.getName(), HeritageVerificationAction.class.getName(),
+                        HeritageVerificationAuditSnapshot.class.getName()),
                 module.getNamedInterfaces().getByName("integration").orElseThrow()
                         .asJavaClasses().map(type -> type.getName()).collect(Collectors.toSet()));
         assertTrue(module.isExposed(CulturalHeritageSourceLinks.class));

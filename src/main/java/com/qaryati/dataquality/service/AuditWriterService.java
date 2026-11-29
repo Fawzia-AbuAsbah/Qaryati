@@ -10,6 +10,8 @@ import com.qaryati.dataquality.api.VillageAgricultureAuditSnapshot;
 import com.qaryati.dataquality.api.EconomicActivityAuditSnapshot;
 import com.qaryati.dataquality.api.CommunityFacilityAuditSnapshot;
 import com.qaryati.dataquality.api.VillageAuditSnapshot;
+import com.qaryati.dataquality.api.HeritageVerificationAction;
+import com.qaryati.dataquality.api.HeritageVerificationAuditSnapshot;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashMap;
@@ -17,6 +19,50 @@ import java.util.Map;
 
 @Service
 public class AuditWriterService implements AuditWriter {
+    @Override @Transactional
+    public void recordVillageHistoryVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        recordVerification("VILLAGE_HISTORY", id, action, before, after, reason);
+    }
+
+    @Override @Transactional
+    public void recordHistoricalEventVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        recordVerification("HISTORICAL_EVENT", id, action, before, after, reason);
+    }
+
+    @Override @Transactional
+    public void recordHeritageSiteVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        recordVerification("HERITAGE_SITE", id, action, before, after, reason);
+    }
+
+    @Override @Transactional
+    public void recordCulturalHeritageVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        recordVerification("CULTURAL_HERITAGE", id, action, before, after, reason);
+    }
+
+    private void recordVerification(String type, Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        if (action == null || before == null || after == null
+                || !before.villageId().equals(after.villageId()) || !before.sourceIds().equals(after.sourceIds()))
+            throw new IllegalArgumentException("Invalid verification audit state");
+        boolean verify = action == HeritageVerificationAction.VERIFY;
+        if (verify ? !before.verificationStatus().equals("DRAFT") || !after.verificationStatus().equals("VERIFIED")
+                || after.sourceIds().isEmpty() || after.sourceIds().stream().anyMatch(sourceId -> sourceId <= 0)
+                : before.verificationStatus().equals("DRAFT") || !after.verificationStatus().equals("DRAFT")
+                || reason == null || reason.isBlank())
+            throw new IllegalArgumentException("Invalid verification audit transition");
+        auditLogService.record(type, id, verify ? "VERIFY" : "UPDATE", verificationSnapshot(before),
+                verificationSnapshot(after), verify ? "Heritage record verified" : reason);
+    }
+
+    private Map<String, Object> verificationSnapshot(HeritageVerificationAuditSnapshot value) {
+        return Map.of("villageId", value.villageId(), "verificationStatus", value.verificationStatus(),
+                "sourceIds", value.sourceIds(), "reviewedContentHash", value.reviewedContentHash());
+    }
+
     @Override @Transactional
     public void recordCulturalHeritage(Long culturalHeritageId, AuditAction action,
             com.qaryati.dataquality.api.CulturalHeritageAuditSnapshot before,

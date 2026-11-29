@@ -8,7 +8,7 @@ import java.util.Objects;
 
 @Entity
 @Table(name = "village_histories", schema = "public")
-public class VillageHistory {
+public class VillageHistory implements VerifiableHeritage {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @NotNull @Column(name = "village_id", nullable = false, unique = true, updatable = false)
@@ -22,6 +22,19 @@ public class VillageHistory {
     private VerificationStatus verificationStatus = VerificationStatus.DRAFT;
 
     protected VillageHistory() {}
+
+    @Override
+    public void verifyDraft() {
+        requireDraftMutation();
+        verificationStatus = VerificationStatus.VERIFIED;
+    }
+
+    @Override
+    public void reopenForRevision() {
+        if (verificationStatus == null || verificationStatus == VerificationStatus.DRAFT)
+            throw new IllegalStateException("Only non-draft histories may be reopened");
+        verificationStatus = VerificationStatus.DRAFT;
+    }
 
     public static VillageHistory draft(VillageHistoryRequest request) {
         if (request == null) throw new IllegalArgumentException("History request is required");

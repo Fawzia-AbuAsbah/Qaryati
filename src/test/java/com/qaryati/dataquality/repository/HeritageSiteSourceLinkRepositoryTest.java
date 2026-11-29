@@ -33,8 +33,9 @@ class HeritageSiteSourceLinkRepositoryTest {
         var repository = new HeritageSiteSourceLinkRepository(em);
         assertEquals(List.of(2L, 3L), repository.sourceIds(1L));
         verify(em).createNativeQuery("SELECT source_id FROM public.heritage_site_sources WHERE heritage_site_id = :id ORDER BY source_id");
+        when(query.getResultList()).thenReturn(List.of("DRAFT"));
         assertTrue(repository.siteExists(1L, true));
-        verify(em).createNativeQuery("SELECT id FROM public.heritage_sites WHERE id = :id FOR UPDATE");
+        verify(em).createNativeQuery("SELECT verification_status FROM public.heritage_sites WHERE id = :id FOR UPDATE");
         repository.deleteLinks(1L);
         repository.insert(1L, 2L);
         verify(em).createNativeQuery("DELETE FROM public.heritage_site_sources WHERE heritage_site_id = :id");
