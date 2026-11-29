@@ -12,6 +12,8 @@ import com.qaryati.dataquality.api.CommunityFacilityAuditSnapshot;
 import com.qaryati.dataquality.api.VillageAuditSnapshot;
 import com.qaryati.dataquality.api.HeritageVerificationAction;
 import com.qaryati.dataquality.api.HeritageVerificationAuditSnapshot;
+import com.qaryati.dataquality.api.PopulationVerificationAction;
+import com.qaryati.dataquality.api.PopulationVerificationAuditSnapshot;
 import com.qaryati.dataquality.api.VillageVerificationAction;
 import com.qaryati.dataquality.api.VillageVerificationAuditSnapshot;
 import org.springframework.stereotype.Service;
@@ -266,6 +268,30 @@ public class AuditWriterService implements AuditWriter {
             throw new IllegalArgumentException("Invalid village verification audit transition");
         auditLogService.record("VILLAGE", villageId, verify ? "VERIFY" : "UPDATE", villageVerificationSnapshot(before),
                 villageVerificationSnapshot(after), verify ? "Village verified" : reason);
+    }
+
+    @Override @Transactional
+    public void recordPopulationVerification(Long recordId, PopulationVerificationAction action,
+            PopulationVerificationAuditSnapshot before, PopulationVerificationAuditSnapshot after, String reason) {
+        if (recordId == null || recordId <= 0 || action == null || before == null || after == null
+                || !before.villageId().equals(after.villageId()) || !before.sourceId().equals(after.sourceId()))
+            throw new IllegalArgumentException("Invalid population verification audit state");
+        boolean verify = action == PopulationVerificationAction.VERIFY;
+        if (verify ? !before.status().equals("DRAFT") || !after.status().equals("VERIFIED") || after.sourceId() <= 0
+                : before.status().equals("DRAFT") || !after.status().equals("DRAFT") || reason == null || reason.isBlank())
+            throw new IllegalArgumentException("Invalid population verification audit transition");
+        auditLogService.record("POPULATION_RECORD", recordId, verify ? "VERIFY" : "UPDATE",
+                populationVerificationSnapshot(before), populationVerificationSnapshot(after),
+                verify ? "Population record verified" : reason);
+    }
+
+    private Map<String, Object> populationVerificationSnapshot(PopulationVerificationAuditSnapshot value) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("villageId", value.villageId());
+        data.put("sourceId", value.sourceId());
+        data.put("verificationStatus", value.status());
+        data.put("reviewedContentHash", value.reviewedContentHash());
+        return data;
     }
 
     private Map<String, Object> villageVerificationSnapshot(VillageVerificationAuditSnapshot value) {

@@ -41,6 +41,9 @@ public interface AuditWriter {
     /** REQUIRED; VERIFY is stored as VERIFY, REOPEN as UPDATE with the mandatory reason. */
     void recordVillageVerification(Long villageId, VillageVerificationAction action,
             VillageVerificationAuditSnapshot before, VillageVerificationAuditSnapshot after, String reason);
+    /** REQUIRED; VERIFY is stored as VERIFY, REOPEN as UPDATE with the mandatory reason. */
+    void recordPopulationVerification(Long recordId, PopulationVerificationAction action,
+            PopulationVerificationAuditSnapshot before, PopulationVerificationAuditSnapshot after, String reason);
     /**
      * Joins the caller's transaction (REQUIRED). The owning service must place its
      * mutation and this call in one transaction and propagate failures for atomic rollback.
