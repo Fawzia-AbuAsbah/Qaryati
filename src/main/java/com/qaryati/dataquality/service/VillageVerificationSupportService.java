@@ -3,7 +3,6 @@ package com.qaryati.dataquality.service;
 import com.qaryati.dataquality.api.VillageSourceLink;
 import com.qaryati.dataquality.api.VillageVerificationAction;
 import com.qaryati.dataquality.api.VillageVerificationSupport;
-import com.qaryati.dataquality.dto.CreateVerificationRequest;
 import com.qaryati.dataquality.entity.VillageSource;
 import com.qaryati.dataquality.enums.DataConflictStatus;
 import com.qaryati.dataquality.enums.VerificationDecision;
@@ -58,10 +57,10 @@ public class VillageVerificationSupportService implements VillageVerificationSup
         boolean verify = action == VillageVerificationAction.VERIFY;
         if (!verify && (reason == null || reason.isBlank()))
             throw new IllegalArgumentException("Reopen reason is required");
-        // Reuses the existing ADMIN-only decision path (reviewer lookup, enabled check and audit).
-        verifications.createVerification(new CreateVerificationRequest("VILLAGE", villageId,
+        // CANONICAL origin, reusing the existing ADMIN-only decision path (reviewer lookup, enabled check, audit).
+        verifications.createCanonicalVillageDecision(villageId,
                 verify ? VerificationDecision.VERIFIED : VerificationDecision.NEEDS_REVISION,
-                verify ? CANONICAL_VERIFY_REASON : reason));
+                verify ? CANONICAL_VERIFY_REASON : reason);
     }
 
     private static void validId(Long villageId) {

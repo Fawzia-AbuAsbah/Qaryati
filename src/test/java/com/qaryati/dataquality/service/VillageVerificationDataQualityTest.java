@@ -141,18 +141,20 @@ class VillageVerificationDataQualityTest {
     }
 
     @Test
-    void canonicalDecisionsUseTheExistingDecisionPathWithMatchingDecisions() {
+    void canonicalDecisionsUseTheCanonicalDecisionPathWithMatchingDecisions() {
         var records = mock(VerificationRecordService.class);
         var support = new VillageVerificationSupportService(mock(VillageSourceRepository.class),
                 mock(DataConflictRepository.class), records);
         support.recordCanonicalDecision(7L, VillageVerificationAction.VERIFY, null);
         support.recordCanonicalDecision(7L, VillageVerificationAction.REOPEN, "Fix location");
-        verify(records).createVerification(new CreateVerificationRequest("VILLAGE", 7L, VerificationDecision.VERIFIED,
-                VillageVerificationSupportService.CANONICAL_VERIFY_REASON));
-        verify(records).createVerification(new CreateVerificationRequest("VILLAGE", 7L,
-                VerificationDecision.NEEDS_REVISION, "Fix location"));
+        verify(records).createCanonicalVillageDecision(7L, VerificationDecision.VERIFIED,
+                VillageVerificationSupportService.CANONICAL_VERIFY_REASON);
+        verify(records).createCanonicalVillageDecision(7L, VerificationDecision.NEEDS_REVISION, "Fix location");
+        // The canonical port never uses the client-facing (MANUAL) entry point.
+        verify(records, never()).createVerification(any());
         assertThrows(IllegalArgumentException.class, () -> support.recordCanonicalDecision(7L, VillageVerificationAction.REOPEN, " "));
-        doThrow(new IllegalStateException("Reviewer account is disabled")).when(records).createVerification(any());
+        doThrow(new IllegalStateException("Reviewer account is disabled")).when(records)
+                .createCanonicalVillageDecision(anyLong(), any(), any());
         assertThrows(IllegalStateException.class, () -> support.recordCanonicalDecision(7L, VillageVerificationAction.VERIFY, null));
     }
 

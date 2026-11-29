@@ -4,6 +4,8 @@ package com.qaryati.dataquality.service;
 import com.qaryati.dataquality.dto.CreateVerificationRequest;
 import com.qaryati.dataquality.dto.VerificationRecordResponse;
 import com.qaryati.dataquality.entity.VerificationRecord;
+import com.qaryati.dataquality.enums.VerificationDecision;
+import com.qaryati.dataquality.enums.VerificationOrigin;
 import com.qaryati.dataquality.repository.VerificationRecordRepository;
 import com.qaryati.dataquality.repository.VillageExistsRepository;
 import com.qaryati.security.api.UserSummary;
@@ -41,11 +43,37 @@ public class VerificationRecordService {
         this.auditLogService = auditLogService;
     }
 
+    /**
+     * POST /api/v1/verifications: an advisory MANUAL decision. It never changes any entity status;
+     * a manual VERIFIED decision is a reviewer opinion, not a VERIFIED village.
+     */
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     public VerificationRecordResponse createVerification(
             @jakarta.validation.constraints.NotNull @jakarta.validation.Valid CreateVerificationRequest request
     ) {
+        return create(request, VerificationOrigin.MANUAL);
+    }
+
+    /**
+     * Internal only (reached through VillageVerificationSupport): records the decision that matches a
+     * canonical Village status transition, joining that transition's transaction. Not mapped to HTTP.
+     */
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public VerificationRecordResponse createCanonicalVillageDecision(Long villageId, VerificationDecision decision,
+            String reason) {
+        if (decision != VerificationDecision.VERIFIED && decision != VerificationDecision.NEEDS_REVISION) {
+            throw new IllegalArgumentException("Unsupported canonical village decision");
+        }
+        return create(new CreateVerificationRequest("VILLAGE", villageId, decision, reason), VerificationOrigin.CANONICAL);
+    }
+
+    // Preserves the established validation order: actor and reviewer first, then the request.
+    private VerificationRecordResponse create(CreateVerificationRequest request, VerificationOrigin origin) {
+        if (origin == null) {
+            throw new IllegalStateException("Verification origin must be assigned by the server");
+        }
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null ||
                 !authentication.isAuthenticated()) {
@@ -106,7 +134,8 @@ public class VerificationRecordService {
                 request.entityId(),
                 reviewer.id(),
                 request.decision(),
-                request.reason()
+                request.reason(),
+                origin
         );
 
         VerificationRecord saved =
@@ -128,6 +157,7 @@ public class VerificationRecordService {
         afterData.put("entityId", request.entityId());
         afterData.put("reviewerId", reviewer.id());
         afterData.put("decision", decision);
+        afterData.put("origin", origin.name());
 
         auditLogService.record(
                 "VERIFICATION_RECORD",

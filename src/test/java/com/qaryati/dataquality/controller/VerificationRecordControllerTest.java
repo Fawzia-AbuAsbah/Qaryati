@@ -2,6 +2,7 @@ package com.qaryati.dataquality.controller;
 
 import com.qaryati.dataquality.entity.VerificationRecord;
 import com.qaryati.dataquality.enums.VerificationDecision;
+import com.qaryati.dataquality.enums.VerificationOrigin;
 import com.qaryati.dataquality.exception.DataQualityExceptionHandler;
 import com.qaryati.dataquality.repository.VerificationRecordRepository;
 import com.qaryati.dataquality.repository.VillageExistsRepository;
@@ -29,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Real retrieval service, security and advice; all persistence dependencies are mocked. */
@@ -46,7 +48,7 @@ class VerificationRecordControllerTest {
 
     @ParameterizedTest @ValueSource(strings = {"VIEWER", "EDITOR", "ADMIN"})
     void authenticatedRolesRetrieveUnchangedResponse(String role) throws Exception {
-        var record = new VerificationRecord("VILLAGE", 7L, 42L, VerificationDecision.VERIFIED, "Reviewed reason");
+        var record = new VerificationRecord("VILLAGE", 7L, 42L, VerificationDecision.VERIFIED, "Reviewed reason", VerificationOrigin.MANUAL);
         ReflectionTestUtils.setField(record, "id", 9L);
         ReflectionTestUtils.setField(record, "reviewedAt", OffsetDateTime.parse("2026-11-08T10:00:00Z"));
         when(repository.findByEntityTypeAndEntityIdOrderByReviewedAtDesc("VILLAGE", 7L))
@@ -57,7 +59,7 @@ class VerificationRecordControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [{"id":9,"entityType":"VILLAGE","entityId":7,"reviewerUserId":42,
-                          "decision":"VERIFIED","reason":"Reviewed reason","reviewedAt":"2026-11-08T10:00:00Z"}]
+                          "decision":"VERIFIED","reason":"Reviewed reason","reviewedAt":"2026-11-08T10:00:00Z","origin":"MANUAL"}]
                         """, JsonCompareMode.STRICT));
         verifyNoInteractions(villages, users, audits);
     }
@@ -116,5 +118,42 @@ class VerificationRecordControllerTest {
         mvc.perform(get("/api/v1/verifications").param("entityType", "SOURCE").param("entityId", "0"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(repository, villages, users, audits);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"CANONICAL", "MANUAL"})
+    void clientSuppliedOriginIsRejectedBeforeAnyWrite(String origin) throws Exception {
+        mvc.perform(post("/api/v1/verifications").with(user("admin").roles("ADMIN"))
+                        .contentType("application/json")
+                        .content("{\"entityType\":\"VILLAGE\",\"entityId\":7,\"decision\":\"VERIFIED\",\"origin\":\"" + origin + "\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(repository, villages, users, audits);
+    }
+
+    @Test
+    void manualPostIsServerAssignedManualAndLegacyRowsSerializeNullOrigin() throws Exception {
+        when(users.findByUsername("admin")).thenReturn(java.util.Optional.of(new com.qaryati.security.api.UserSummary(42L, true)));
+        when(villages.existsById(7L)).thenReturn(true);
+        when(repository.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            VerificationRecord saved = call.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 12L);
+            return saved;
+        });
+        mvc.perform(post("/api/v1/verifications").with(user("admin").roles("ADMIN")).contentType("application/json")
+                        .content("{\"entityType\":\"VILLAGE\",\"entityId\":7,\"decision\":\"VERIFIED\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.origin").value("MANUAL"))
+                .andExpect(jsonPath("$.decision").value("VERIFIED"));
+
+        var legacy = new VerificationRecord();
+        ReflectionTestUtils.setField(legacy, "id", 3L);
+        ReflectionTestUtils.setField(legacy, "entityType", "VILLAGE");
+        ReflectionTestUtils.setField(legacy, "entityId", 7L);
+        ReflectionTestUtils.setField(legacy, "reviewerUserId", 42L);
+        ReflectionTestUtils.setField(legacy, "decision", VerificationDecision.REJECTED);
+        when(repository.findByEntityTypeAndEntityIdOrderByReviewedAtDesc("VILLAGE", 7L)).thenReturn(List.of(legacy));
+        mvc.perform(get("/api/v1/verifications").with(user("reader").roles("VIEWER"))
+                        .param("entityType", "VILLAGE").param("entityId", "7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].origin").doesNotExist());
     }
 }

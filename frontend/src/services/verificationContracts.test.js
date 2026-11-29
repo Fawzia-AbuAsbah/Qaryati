@@ -16,7 +16,8 @@ test('verification decisions and entity types match the actual supported backend
 
 test('mapping preserves actual reviewer ID, reason and offset/nanosecond timestamp without adding a village status or reviewer name', () => {
   const record = adaptVerification(dto, '42')
-  assert.deepEqual(record, { ...dto, id: '7', backendId: 7, entityId: '42' })
+  // A legacy response without origin maps to an explicit, unclassified origin: null (never CANONICAL).
+  assert.deepEqual(record, { ...dto, id: '7', backendId: 7, entityId: '42', origin: null })
   assert.equal(Object.isFrozen(record), true)
   for (const field of ['reviewerName', 'reviewerUsername', 'villageStatus', 'status', 'username']) assert.equal(field in record, false)
   assert.equal(adaptVerification({ ...dto, reason: '' }).reason, '')

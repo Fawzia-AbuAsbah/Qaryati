@@ -23,4 +23,14 @@ public record CreateVerificationRequest(
         String reason
 
 ) {
+    /**
+     * Origin is assigned by the server (always MANUAL for this request) and can never be supplied
+     * or overridden by a client. Other unknown fields keep their existing, ignored behaviour.
+     */
+    @com.fasterxml.jackson.annotation.JsonAnySetter
+    public void rejectClientOrigin(String name, Object value) {
+        if (name != null && name.trim().equalsIgnoreCase("origin")) {
+            throw new IllegalArgumentException("Verification origin is assigned by the server");
+        }
+    }
 }
