@@ -38,6 +38,10 @@ an explicit confirmation, and refreshes its protected review after a mutation.
 It is deliberately unavailable in Mock Mode and is never linked for anonymous
 or non-ADMIN sessions.
 
+### Authenticated Agriculture, Economy, and Community management
+
+API Mode also provides **إدارة الزراعة والمجتمع** for authenticated users. VIEWER can read the existing protected lists; EDITOR and ADMIN can create and update; only ADMIN can delete. The UI uses only the existing protected CRUD routes for Agricultural Products, Village Agriculture, Economic Activities, and Community Facilities. These APIs return arrays rather than paged envelopes, so the frontend uses only their supported server-side `villageId` filters and does not invent pagination parameters. None of these child records has an approved public publication policy, so no records are exposed through anonymous Village Details.
+
 See the root [README](../README.md),
 [frontend/backend contracts](../docs/integration/FRONTEND_BACKEND_CONTRACTS.md)
 and the [safe demo runbook](../docs/DEMO_RUNBOOK.md) before enabling API Mode.
