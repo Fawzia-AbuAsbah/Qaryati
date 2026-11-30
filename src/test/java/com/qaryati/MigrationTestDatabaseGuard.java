@@ -189,7 +189,7 @@ public final class MigrationTestDatabaseGuard
         properties.put("spring.flyway.schemas", "public");
         properties.put("spring.flyway.default-schema", "public");
         properties.put("spring.flyway.table", "flyway_schema_history");
-        properties.put("spring.flyway.target", "2");
+        properties.put("spring.flyway.target", "3");
         properties.put("spring.flyway.out-of-order", "false");
         properties.put("spring.flyway.validate-on-migrate", "true");
         return properties;

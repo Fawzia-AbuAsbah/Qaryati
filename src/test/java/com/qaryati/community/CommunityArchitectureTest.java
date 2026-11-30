@@ -17,6 +17,7 @@ class CommunityArchitectureTest {
         classes().that().resideInAPackage("com.qaryati.community..")
                 .should().onlyDependOnClassesThat()
                 .resideInAnyPackage("com.qaryati.community..", "com.qaryati.village.api..",
+                        "com.qaryati.dataquality.api..",
                         "java..", "jakarta..", "org..")
                 .check(community);
     }

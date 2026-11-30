@@ -298,7 +298,7 @@ class MigrationTestDatabaseGuardTest {
                     Map.entry("spring.flyway.schemas", "public"),
                     Map.entry("spring.flyway.default-schema", "public"),
                     Map.entry("spring.flyway.table", "flyway_schema_history"),
-                    Map.entry("spring.flyway.target", "2"),
+                    Map.entry("spring.flyway.target", "3"),
                     Map.entry("spring.flyway.out-of-order", "false"),
                     Map.entry("spring.flyway.validate-on-migrate", "true"),
                     Map.entry("spring.liquibase.enabled", "false"),
