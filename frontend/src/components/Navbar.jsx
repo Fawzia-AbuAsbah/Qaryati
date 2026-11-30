@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth.js'
 import { authAccessDecision, memberRoutes } from '../services/authAccess.js'
 import { authErrorMessage } from '../services/authService.js'
 import { heritageAdminEnabled } from '../services/heritageAdminAccess.js'
+import { canonicalVerificationEnabled } from '../services/canonicalVerificationAccess.js'
 
 const links = [
   { to: '/', label: 'الرئيسية', icon: House },
@@ -24,7 +25,7 @@ export default function Navbar() {
         </nav>
         <div className="auth-controls">
           {auth.status === 'authenticated' ? <>
-            {memberRoutes.filter(route => (!route.apiOnly || heritageAdminEnabled) && authAccessDecision(auth, route) === 'allow').map(({ to, label }) =>
+            {memberRoutes.filter(route => (!route.apiOnly || (route.capability === 'canonical' ? canonicalVerificationEnabled : heritageAdminEnabled)) && authAccessDecision(auth, route) === 'allow').map(({ to, label }) =>
               <NavLink key={to} className="button outline" to={to}>{label}</NavLink>)}
             <span>مرحبًا، <bdi>{auth.user.username}</bdi></span>
             <button className="button outline" type="button" disabled={auth.checking}

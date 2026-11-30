@@ -31,6 +31,13 @@ It is available only to VIEWER, EDITOR and ADMIN users with a live authenticated
 API; it must not be presented as mock data. Other protected editorial screens
 also require the live backend and an authenticated account.
 
+Confirmed ADMIN users in API Mode can use the **الاعتماد الرسمي** workspace to
+review, verify, or reopen a Village or Population Record. It calls only the
+protected review/verify/reopen contracts, keeps review tokens in memory, needs
+an explicit confirmation, and refreshes its protected review after a mutation.
+It is deliberately unavailable in Mock Mode and is never linked for anonymous
+or non-ADMIN sessions.
+
 See the root [README](../README.md),
 [frontend/backend contracts](../docs/integration/FRONTEND_BACKEND_CONTRACTS.md)
 and the [safe demo runbook](../docs/DEMO_RUNBOOK.md) before enabling API Mode.

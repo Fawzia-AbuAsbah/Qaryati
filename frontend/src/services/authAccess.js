@@ -18,6 +18,7 @@ export const memberRoutes = Object.freeze([
   Object.freeze({ to: '/data-conflicts', label: 'تعارضات البيانات', requiredRoles: Object.freeze(['EDITOR', 'ADMIN']) }),
   Object.freeze({ to: '/audit-logs', label: 'سجل التدقيق', requiredRoles: Object.freeze(['ADMIN']) }),
   Object.freeze({ to: '/heritage-verification', label: 'مراجعة التاريخ والتراث', requiredRoles: Object.freeze(['ADMIN']), apiOnly: true }),
+  Object.freeze({ to: '/canonical-verification', label: 'الاعتماد الرسمي', requiredRoles: Object.freeze(['ADMIN']), apiOnly: true, capability: 'canonical' }),
 ])
 
 export function safeAuthReturnTo(value) {
@@ -25,6 +26,6 @@ export function safeAuthReturnTo(value) {
   let url
   try { url = new URL(value, 'https://qaryati-ui.invalid') } catch { return '/' }
   if (url.origin !== 'https://qaryati-ui.invalid' || url.pathname === '/login') return '/'
-  if (!['/', '/villages', '/map', '/population-records', '/sources', '/data-conflicts', '/audit-logs', '/heritage-verification'].includes(url.pathname) && !/^\/villages\/[^/]+$/.test(url.pathname)) return '/'
+  if (!['/', '/villages', '/map', '/population-records', '/sources', '/data-conflicts', '/audit-logs', '/heritage-verification', '/canonical-verification'].includes(url.pathname) && !/^\/villages\/[^/]+$/.test(url.pathname)) return '/'
   return `${url.pathname}${url.search}${url.hash}`
 }

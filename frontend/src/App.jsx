@@ -15,12 +15,13 @@ import DataConflictsPage from './pages/DataConflictsPage.jsx'
 import AuditLogsPage from './pages/AuditLogsPage.jsx'
 import PopulationRecordsPage from './pages/PopulationRecordsPage.jsx'
 import HeritageVerificationPage from './pages/HeritageVerificationPage.jsx'
+import CanonicalVerificationPage from './pages/CanonicalVerificationPage.jsx'
 import './styles/site.css'
 import './styles/auth.css'
 import './styles/sources.css'
 
 const MapPage = lazy(() => import('./pages/MapPage.jsx'))
-const memberPages = { '/population-records': PopulationRecordsPage, '/sources': SourcesPage, '/data-conflicts': DataConflictsPage, '/audit-logs': AuditLogsPage, '/heritage-verification': HeritageVerificationPage }
+const memberPages = { '/population-records': PopulationRecordsPage, '/sources': SourcesPage, '/data-conflicts': DataConflictsPage, '/audit-logs': AuditLogsPage, '/heritage-verification': HeritageVerificationPage, '/canonical-verification': CanonicalVerificationPage }
 
 const pageTitles = [
   ['/', 'الرئيسية'],
@@ -33,6 +34,7 @@ const pageTitles = [
   ['/data-conflicts', 'تعارضات البيانات'],
   ['/audit-logs', 'سجل التدقيق'],
   ['/heritage-verification', 'مراجعة التاريخ والتراث'],
+  ['/canonical-verification', 'الاعتماد الرسمي'],
 ]
 
 function Layout() {
