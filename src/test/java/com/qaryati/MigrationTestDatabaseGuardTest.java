@@ -39,21 +39,25 @@ import static org.mockito.Mockito.*;
 /** Offline only: mocked JDBC and an unrefreshed context; never runs migrations. */
 class MigrationTestDatabaseGuardTest {
     private static final String APPROVAL = "verified-disposable-empty-test-db";
-    private static final String USER = "migration-fixture-user";
 
     private MockEnvironment environment() {
-        var environment = new MockEnvironment()
-                .withProperty("spring.datasource.url", MigrationTestDatabaseGuard.URL)
-                .withProperty("spring.datasource.username", USER)
-                .withProperty("spring.datasource.password", "unused-offline-value")
-                .withProperty("spring.jpa.hibernate.ddl-auto", "validate");
+        var environment = new MockEnvironment();
         environment.setActiveProfiles("test");
         environment.getPropertySources().addLast(new MapPropertySource(
                 "Config resource 'class path resource [application.properties]' via location 'optional:classpath:/'",
-                Map.of("spring.datasource.url", "jdbc:postgresql://localhost:5432/qaryati_db")));
+                Map.of("spring.datasource.url", "jdbc:postgresql://localhost:5432/qaryati_db",
+                        "spring.datasource.username", "postgres",
+                        "spring.datasource.password", "unused-offline-value",
+                        "spring.jpa.hibernate.ddl-auto", "none",
+                        "spring.jpa.show-sql", "false",
+                        "spring.jpa.open-in-view", "false")));
         environment.getPropertySources().addLast(new MapPropertySource(
                 "Config resource 'class path resource [application-test.properties]' via location 'optional:classpath:/'",
-                Map.of("spring.flyway.enabled", "true", "spring.flyway.clean-disabled", "true")));
+                Map.of("spring.datasource.url", "jdbc:postgresql://localhost:5432/qaryati_test_db",
+                        "spring.datasource.username", "postgres",
+                        "spring.datasource.password", "unused-offline-value",
+                        "spring.jpa.hibernate.ddl-auto", "validate",
+                        "spring.flyway.enabled", "true")));
         return environment;
     }
 
@@ -73,12 +77,23 @@ class MigrationTestDatabaseGuardTest {
     }
 
     private void assertRejectedBeforeJdbc(MockEnvironment environment, String approval) {
+        assertRejectedBeforeJdbc(environment, approval, MigrationTestDatabaseGuard.RejectionCategory.CONFIGURATION);
+    }
+
+    private void assertRejectedBeforeJdbc(MockEnvironment environment, String approval,
+                                          MigrationTestDatabaseGuard.RejectionCategory category) {
         try (var context = context(environment); var driver = mockStatic(DriverManager.class)) {
-            assertThrows(IllegalStateException.class,
+            var failure = assertThrows(IllegalStateException.class,
                     () -> new MigrationTestDatabaseGuard(approval).initialize(context));
+            assertCategory(failure, category);
             assertNotInstalled(context);
             driver.verifyNoInteractions();
         }
+    }
+
+    private static void assertCategory(Throwable failure, MigrationTestDatabaseGuard.RejectionCategory category) {
+        assertEquals("Migration test rejected: " + category + "; details withheld", failure.getMessage());
+        assertNull(failure.getCause());
     }
 
     private record JdbcFixture(Connection connection, DatabaseMetaData metadata,
@@ -98,8 +113,10 @@ class MigrationTestDatabaseGuardTest {
         when(connection.createStatement()).thenReturn(identityStatement, freshnessStatement);
         when(identityStatement.executeQuery(MigrationTestDatabaseGuard.IDENTITY_SQL)).thenReturn(identityResult);
         when(identityResult.next()).thenReturn(true);
-        when(identityResult.getString(1)).thenReturn("qaryati_test_db");
-        when(identityResult.getString(2)).thenReturn(USER);
+        when(identityResult.getString(1)).thenReturn(MigrationTestDatabaseGuard.DATABASE);
+        when(identityResult.getString(2)).thenReturn(MigrationTestDatabaseGuard.USERNAME);
+        when(identityResult.getString(3)).thenReturn(MigrationTestDatabaseGuard.HOST);
+        when(identityResult.getInt(4)).thenReturn(MigrationTestDatabaseGuard.PORT);
         when(freshnessStatement.executeQuery(MigrationTestDatabaseGuard.FRESHNESS_SQL)).thenReturn(freshnessResult);
         when(freshnessResult.next()).thenReturn(true);
         when(freshnessResult.getBoolean(1)).thenReturn(true);
@@ -145,6 +162,13 @@ class MigrationTestDatabaseGuardTest {
         assertNotNull(MigrationTestDatabaseGuard.class.getConstructor());
     }
 
+    @Test
+    void identityQueryUsesPostgresHostFunctionForCanonicalIpv4Text() {
+        assertTrue(MigrationTestDatabaseGuard.IDENTITY_SQL.contains(
+                "pg_catalog.host(pg_catalog.inet_server_addr())"));
+        assertFalse(MigrationTestDatabaseGuard.IDENTITY_SQL.contains("inet_server_addr()::text"));
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"true", "verified-test-db", "verified-disposable-empty-test-db "})
@@ -157,7 +181,7 @@ class MigrationTestDatabaseGuardTest {
                 .withProperty("QARYATI_DATAQUALITY_TESTS", "verified-test-db")
                 .withProperty("QARYATI_GEOCODING_TESTS", "verified-test-db")
                 .withProperty(MigrationTestDatabaseGuard.APPROVAL_VARIABLE, APPROVAL);
-        assertRejectedBeforeJdbc(environment, approval);
+        assertRejectedBeforeJdbc(environment, approval, MigrationTestDatabaseGuard.RejectionCategory.APPROVAL);
     }
 
     @ParameterizedTest
@@ -169,9 +193,14 @@ class MigrationTestDatabaseGuardTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"qaryati_db", "qaryati_governorate_dev"})
-    void rejectsForbiddenAndShadowedAlternateRoutingBeforeJdbc(String database) {
-        String forbidden = "jdbc:postgresql://localhost:5432/" + database;
+    @ValueSource(strings = {
+            "jdbc:postgresql://localhost:5432/qaryati_test_db",
+            "jdbc:postgresql://localhost:5432/qaryati_db",
+            "jdbc:postgresql://localhost:5432/qaryati_governorate_dev",
+            "jdbc:postgresql://localhost:5432/another_database",
+            "jdbc:postgresql://localhost:5433/qaryati_v3_migration_20261130",
+            "jdbc:postgresql://localhost:5432/qaryati_v3_migration_20261130"})
+    void rejectsExternalAndShadowedDatasourceRoutingBeforeJdbc(String forbidden) {
         for (String key : List.of("spring.datasource.url", "spring.datasource.hikari.jdbc-url",
                 "spring.flyway.url", "spring.jpa.properties.hibernate.connection.url")) {
             assertRejectedBeforeJdbc(environment().withProperty(key, forbidden), APPROVAL);
@@ -185,19 +214,19 @@ class MigrationTestDatabaseGuardTest {
 
     @ParameterizedTest
     @CsvSource({
-            "spring.datasource.url,jdbc:postgresql://other:5432/qaryati_test_db",
-            "spring.datasource.url,jdbc:postgresql://localhost:5432/qaryati_test_db?currentSchema=other",
-            "spring.datasource.hikari.jdbc-url,jdbc:postgresql://localhost:5432/qaryati_test_db",
-            "spring.datasource.hikari.username,migration-fixture-user",
+            "spring.datasource.url,jdbc:postgresql://other:5432/qaryati_v3_migration_20261130",
+            "spring.datasource.url,jdbc:postgresql://127.0.0.1:5432/qaryati_v3_migration_20261130?currentSchema=other",
+            "spring.datasource.hikari.jdbc-url,jdbc:postgresql://127.0.0.1:5432/qaryati_v3_migration_20261130",
+            "spring.datasource.hikari.username,qaryati_v3_migrator",
             "spring.datasource.jndi-name,unsupported",
             "spring.datasource.type,com.zaxxer.hikari.HikariDataSource",
             "spring.datasource.driver-class-name,unsupported",
-            "spring.jpa.properties.hibernate.connection.url,jdbc:postgresql://localhost:5432/qaryati_test_db",
-            "spring.jpa.properties.jakarta.persistence.jdbc.url,jdbc:postgresql://localhost:5432/qaryati_test_db",
-            "hibernate.connection.url,jdbc:postgresql://localhost:5432/qaryati_test_db",
-            "jdbc.url,jdbc:postgresql://localhost:5432/qaryati_test_db",
-            "spring.flyway.url,jdbc:postgresql://localhost:5432/qaryati_test_db",
-            "spring.flyway.user,migration-fixture-user",
+            "spring.jpa.properties.hibernate.connection.url,jdbc:postgresql://127.0.0.1:5432/qaryati_v3_migration_20261130",
+            "spring.jpa.properties.jakarta.persistence.jdbc.url,jdbc:postgresql://127.0.0.1:5432/qaryati_v3_migration_20261130",
+            "hibernate.connection.url,jdbc:postgresql://127.0.0.1:5432/qaryati_v3_migration_20261130",
+            "jdbc.url,jdbc:postgresql://127.0.0.1:5432/qaryati_v3_migration_20261130",
+            "spring.flyway.url,jdbc:postgresql://127.0.0.1:5432/qaryati_v3_migration_20261130",
+            "spring.flyway.user,qaryati_v3_migrator",
             "spring.flyway.password,unused-offline-value",
             "spring.flyway.enabled,false",
             "spring.flyway.clean-disabled,true",
@@ -216,6 +245,12 @@ class MigrationTestDatabaseGuardTest {
     })
     void rejectsExternalMigrationAndUnsupportedConfigurationBeforeJdbc(String key, String value) {
         assertRejectedBeforeJdbc(environment().withProperty(key, value), APPROVAL);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"spring.jpa.show-sql", "spring.jpa.open-in-view"})
+    void rejectsExternalOverridesOfPackagedJpaDisplayDefaults(String key) {
+        assertRejectedBeforeJdbc(environment().withProperty(key, "false"), APPROVAL);
     }
 
     @Test
@@ -290,6 +325,8 @@ class MigrationTestDatabaseGuardTest {
             var environment = context.getEnvironment();
             assertTrue(environment.getPropertySources().contains(MigrationTestDatabaseGuard.SAFETY_SOURCE));
             for (var setting : Map.ofEntries(
+                    Map.entry("spring.datasource.url", MigrationTestDatabaseGuard.URL),
+                    Map.entry("spring.datasource.username", MigrationTestDatabaseGuard.USERNAME),
                     Map.entry("spring.flyway.enabled", "true"),
                     Map.entry("spring.flyway.clean-disabled", "true"),
                     Map.entry("spring.flyway.baseline-on-migrate", "false"),
@@ -330,7 +367,7 @@ class MigrationTestDatabaseGuardTest {
             var requested = org.mockito.ArgumentCaptor.forClass(Properties.class);
             driver.verify(() -> DriverManager.getConnection(eq(MigrationTestDatabaseGuard.URL), requested.capture()));
             assertEquals(4, requested.getValue().size());
-            assertEquals(USER, requested.getValue().getProperty("user"));
+            assertEquals(MigrationTestDatabaseGuard.USERNAME, requested.getValue().getProperty("user"));
             assertEquals("unused-offline-value", requested.getValue().getProperty("password"));
             assertEquals("5", requested.getValue().getProperty("connectTimeout"));
             assertEquals("10", requested.getValue().getProperty("socketTimeout"));
@@ -338,20 +375,23 @@ class MigrationTestDatabaseGuardTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"product", "database", "user", "missing-row"})
+    @ValueSource(strings = {"product", "database", "user", "host", "port", "missing-row"})
     void rejectsIdentityMismatchBeforeFreshnessAndClosesPreflight(String mismatch) throws Exception {
         var fixture = fixture();
         switch (mismatch) {
             case "product" -> when(fixture.metadata().getDatabaseProductName()).thenReturn("OtherDatabase");
             case "database" -> when(fixture.identityResult().getString(1)).thenReturn("qaryati_db");
             case "user" -> when(fixture.identityResult().getString(2)).thenReturn("other-user");
+            case "host" -> when(fixture.identityResult().getString(3)).thenReturn("127.0.0.2");
+            case "port" -> when(fixture.identityResult().getInt(4)).thenReturn(5433);
             case "missing-row" -> when(fixture.identityResult().next()).thenReturn(false);
             default -> throw new AssertionError(mismatch);
         }
         try (var context = context(environment()); var driver = mockStatic(DriverManager.class)) {
             connectWith(driver, fixture);
-            assertThrows(IllegalStateException.class,
+            var failure = assertThrows(IllegalStateException.class,
                     () -> new MigrationTestDatabaseGuard(APPROVAL).initialize(context));
+            assertCategory(failure, MigrationTestDatabaseGuard.RejectionCategory.IDENTITY);
             assertNotInstalled(context);
             verify(fixture.freshnessStatement(), never()).executeQuery(anyString());
             verify(fixture.connection()).rollback();
@@ -372,8 +412,9 @@ class MigrationTestDatabaseGuardTest {
         }
         try (var context = context(environment()); var driver = mockStatic(DriverManager.class)) {
             connectWith(driver, fixture);
-            assertThrows(IllegalStateException.class,
+            var failure = assertThrows(IllegalStateException.class,
                     () -> new MigrationTestDatabaseGuard(APPROVAL).initialize(context));
+            assertCategory(failure, MigrationTestDatabaseGuard.RejectionCategory.FRESHNESS);
             assertNotInstalled(context);
             verify(fixture.identityResult()).close();
             verify(fixture.identityStatement()).close();
@@ -392,6 +433,7 @@ class MigrationTestDatabaseGuardTest {
                     .thenThrow(connectionFailure);
             var failure = assertThrows(IllegalStateException.class,
                     () -> new MigrationTestDatabaseGuard(APPROVAL).initialize(context));
+            assertCategory(failure, MigrationTestDatabaseGuard.RejectionCategory.CONNECTION);
             assertFalse(failure.getMessage().contains("private driver details"));
             assertNull(failure.getCause());
             assertNotInstalled(context);
@@ -408,6 +450,7 @@ class MigrationTestDatabaseGuardTest {
             connectWith(driver, fixture);
             var failure = assertThrows(IllegalStateException.class,
                     () -> new MigrationTestDatabaseGuard(APPROVAL).initialize(context));
+            assertCategory(failure, MigrationTestDatabaseGuard.RejectionCategory.FRESHNESS);
             assertFalse(failure.getMessage().contains("private freshness details"));
             assertNull(failure.getCause());
             assertNotInstalled(context);
@@ -434,7 +477,8 @@ class MigrationTestDatabaseGuardTest {
             try (var connection = source.getConnection()) {
                 assertSame(later.connection(), connection);
             }
-            assertThrows(SQLException.class, source::getConnection);
+            var failure = assertThrows(IllegalStateException.class, source::getConnection);
+            assertCategory(failure, MigrationTestDatabaseGuard.RejectionCategory.IDENTITY);
             verify(later.identityStatement()).executeQuery(MigrationTestDatabaseGuard.IDENTITY_SQL);
             verify(mismatch.identityStatement()).executeQuery(MigrationTestDatabaseGuard.IDENTITY_SQL);
             verify(later.freshnessStatement(), never()).executeQuery(anyString());
@@ -447,9 +491,11 @@ class MigrationTestDatabaseGuardTest {
 
     @Test
     void perCallCredentialsAndDelegateUnwrappingCannotOpenConnections() throws Exception {
-        var source = new MigrationTestDatabaseGuard.MigrationDataSource(USER, "unused-offline-value");
+        var source = new MigrationTestDatabaseGuard.MigrationDataSource("unused-offline-value");
         try (var driver = mockStatic(DriverManager.class)) {
-            assertThrows(SQLException.class, () -> source.getConnection("other-user", "other-offline-value"));
+            var failure = assertThrows(SQLException.class,
+                    () -> source.getConnection("other-user", "other-offline-value"));
+            assertEquals("Migration test rejected: CONFIGURATION; details withheld", failure.getMessage());
             assertSame(source, source.unwrap(DataSource.class));
             assertTrue(source.isWrapperFor(DataSource.class));
             assertFalse(source.isWrapperFor(Connection.class));
@@ -481,7 +527,7 @@ class MigrationTestDatabaseGuardTest {
 
     @Test
     void enforcerRejectsAlternativeDatasourceAndFlywayDatasourceBeforeInitialization() {
-        var source = new MigrationTestDatabaseGuard.MigrationDataSource(USER, "unused-offline-value");
+        var source = new MigrationTestDatabaseGuard.MigrationDataSource("unused-offline-value");
         var enforcer = new MigrationTestDatabaseGuard.SameDataSourceEnforcer(source);
         var alternative = mock(DataSource.class);
         var flyway = mock(Flyway.class);
