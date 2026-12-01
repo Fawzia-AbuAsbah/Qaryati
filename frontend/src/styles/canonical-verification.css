@@ -1,0 +1,7 @@
+.canonical-verification { display: grid; gap: 1rem; }
+.canonical-selector { max-inline-size: 42rem; }
+.canonical-review { display: grid; gap: .85rem; }
+.canonical-metadata { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.canonical-action { max-inline-size: 48rem; }
+.canonical-confirm { display: flex !important; align-items: flex-start; gap: .6rem; }
+.canonical-confirm input { width: auto; margin-block-start: .35rem; flex: none; }

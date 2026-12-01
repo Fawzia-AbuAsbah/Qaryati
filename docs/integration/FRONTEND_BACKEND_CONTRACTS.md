@@ -915,13 +915,13 @@ Synthetic public missing/hidden response shape:
 | Current state | Required integration decision/work; not implemented by this document |
 | --- | --- |
 | No CORS configuration found in backend controllers/configuration | Agree same-origin delivery or a frontend development proxy forwarding `/api/v1` to an independently verified backend. A separate-origin frontend requires explicit backend/edge CORS design and validation, including Authorization preflight; anonymous GET permission alone is not CORS. No ports/targets are approved here. |
-| Public Village reads and geographic catalogues are available | The F5 Governorate/Local Authority catalogue projections are anonymous; their original management endpoints remain protected. Names, relations, Population, Heritage, Agriculture, Community, sources, workflow/audit and geocoding remain protected. Public detail sections still require explicit policies and separate implementations. |
-| Public collection has seven fields; public detail has eleven approved fields (F6) | The four detail descriptions do not release histories, population, provenance or other child sections. Do not copy editorial responses into public caches/pages. |
+| Public Village reads, geographic catalogues and approved child sections are available | The F5 Governorate/Local Authority catalogue projections are anonymous; their original management endpoints remain protected. Public Population and the four Public History/Heritage section routes are also anonymous, but only apply their documented parent/child eligibility predicates. Agriculture, Community, sources, workflow/audit and geocoding remain protected; no anonymous endpoint is implied for them. |
+| Public collection has seven fields; public detail has eleven approved fields (F6) | The four detail descriptions do not expand the eleven-field Village DTO with child data. Approved Population and History/Heritage sections use their own narrow public endpoints; provenance remains unavailable. Do not copy editorial responses into public caches/pages. |
 | Frontend detail has a dedicated eleven-field adapter and renders the four F6 fields (F6B) | Collection/map parsing remains strict at seven fields. Focused offline tests are supplied but were not executed for F6B; browser/backend integration remains unverified. |
 | Population village filtering is implemented (F4) | Authenticated demographic panels can send optional positive villageId with page/size. Keep the filter on every page request; totals are server-filtered under the existing role visibility rules. Browser/database integration remains unverified. |
-| Publication workflow is incomplete | Village creation is DRAFT; verification records do not update Village.status. No application HTTP publication transition was found for Village or Population/Heritage. Define ownership/transitions before promising "approve and publish" UI behavior. Do not work around this by changing a database manually. |
+| Verification has two deliberately separate paths | A manual Data Quality `VerificationRecord` is an auditable advisory decision and does not mutate a target domain status. Canonical ADMIN review/verify/reopen endpoints are domain-owned: Village verify changes an unarchived Village `DRAFT -> VERIFIED` and reopen returns a non-DRAFT Village to `DRAFT`; Population and History/Heritage canonical verification change their child status between DRAFT and VERIFIED subject to their documented parent/source checks. Do not conflate a generic verification record with canonical publication eligibility. |
 | Conflict resolution stores metadata/status only | Applying a selected value to the canonical Village is a separate missing workflow; do not show it as already applied. |
-| Parent/child eligibility differs | Population/Heritage read visibility checks child status but not current parent eligibility; Agriculture/Community/link reads have no public parent filter. Public-safe child queries/projections remain outstanding. |
+| Public parent/child eligibility is explicit | Public Population and Public History/Heritage queries require a VERIFIED, non-archived parent Village and select only VERIFIED child records before paging/counting. Agriculture, Community, links, sources, audit and generic workflow records remain protected; they have no anonymous parent-filtered projection. |
 | Paging/filter/response contracts differ across modules | Use module-specific clients. Sources lack HTTP search/type filters; many arrays are unbounded; unknown query names may be ignored outside public Village. No generic search endpoint is implied. |
 | Point coordinates exist, richer map APIs do not | First public map can page through eligible Village coordinates. No GeoJSON/boundaries/bbox/clustering/tiles contract exists; confirm actual frontend requirements before proposing endpoints. Geocoding does not persist a selected Village location. |
 | Frontend is merged; no checked-in OpenAPI/Postman contract was identified in the original handoff | This document plus DTOs/MVC tests is the handoff contract. Proxy deployment, browser behavior and a live end-to-end flow remain unverified. |
@@ -939,7 +939,7 @@ Synthetic public missing/hidden response shape:
 - [ ] Keep public counts/records separate from editorial data; do not infer hidden state from 404.
 - [ ] Resend complete PUT forms/source associations where required; display lifecycle conflicts.
 - [ ] Use the Population villageId filter for demographic panels and retain it while paging; do not filter a global page in the browser.
-- [ ] Resolve proxy/CORS, publication workflows and required public sections before live integration.
+- [ ] Resolve proxy/CORS and obtain execution approval before live integration. Canonical Village/Population/History/Heritage publication workflows and their approved public sections are implemented; Population source attribution remains deferred pending a source-publication policy.
 - [ ] Review this snapshot against the exact backend/frontend commits selected for integration.
 - [ ] Obtain separate environment/execution approval before any live application, database, provider or load-test validation.
 
@@ -970,7 +970,9 @@ write performance scenarios, measured latency/p95,
 throughput/error reports, a measured bottleneck and a controlled before/after
 optimization remain outstanding. No performance measurements are claimed.
 
-Live PostgreSQL integration remains **unverified for this functional handoff**.
+Live PostgreSQL integration remains **unverified for this functional handoff**,
+including the V3 migration path. The k6 script is also unexecuted; no measured
+performance result is claimed.
 Never use `qaryati_db` or `qaryati_governorate_dev` for integration/load validation.
 `qaryati_test_db` remains unverified and unapproved. Any future execution needs a
 separately provisioned, independently verified, exclusively owned synthetic

@@ -54,9 +54,17 @@ service/contract-test command, not a backend or database test.
 4. **Quality and traceability:** explain typed audit snapshots for Village,
    Agriculture and Community mutations. Village archive is a soft archive that
    records a DELETE audit action with a reason.
-5. **Explicit workflow choices:** verification decisions record decisions but do
-   not publish a Village; conflict resolution records a decision but does not
-   mutate a canonical Village field.
+5. **Explicit workflow choices:** distinguish the two verification mechanisms.
+   A manual/advisory `VerificationRecord` decision is an auditable Data Quality
+   decision and does not itself change a target record's status. In contrast,
+   canonical ADMIN Village review/verify changes an unarchived Village from
+   `DRAFT` to `VERIFIED`; that status makes the Village eligible for the
+   explicitly public Village routes. Canonical reopen returns a non-DRAFT,
+   non-archived Village to `DRAFT` and removes that eligibility. Canonical
+   Population and History/Heritage verification similarly control the child
+   record's `VERIFIED` status; public child queries additionally require the
+   parent Village to be VERIFIED and non-archived. Conflict resolution records
+   a decision but does not mutate a canonical Village field.
 6. **Evidence and limits:** distinguish offline/mocked test evidence from live
    integration evidence. State the remaining limits rather than simulating them.
 
@@ -71,12 +79,22 @@ one, the team must provide all of the following:
 
 - an isolated, explicitly disposable PostgreSQL test database -- never assume a
   development database is safe;
+- a separate, freshly provisioned migration-only database when validating V3;
+  the V3 migration test makes its target nonempty and that target must not then
+  be reused for application/demo testing;
 - a reviewed environment with database/JWT/provider configuration supplied outside
   source control;
 - synthetic users and data with the required roles, created under the team's
   approved data procedure;
 - confirmation that Flyway, backend startup and any provider request are in scope;
 - a decision on whether Geoapify credentials and network use are permitted.
+
+The repository contains test-only support for a future exact disposable demo
+target. It is intentionally not a permission to run against `qaryati_db` or
+`qaryati_test_db`, and it does not provision a database or users. The target,
+its dedicated non-superuser role, successful V1--V3 migration history, and
+synthetic ADMIN/EDITOR/VIEWER accounts must all be independently approved before
+any live execution.
 
 In API Mode, use `VITE_VILLAGE_EXPLORER_MODE=api` and a reviewed API proxy target.
 Public browser behavior establishes only the public endpoints. Protected Population
@@ -89,6 +107,8 @@ as live-verified without a separately authorized run.
 - Say "mock demonstration" whenever displayed data comes from Mock Mode.
 - Keep credentials and local `.env` values off screen.
 - Do not describe a verification decision as publication or a conflict resolution
-  as a Village-data update.
+  as a Village-data update. Explain the canonical Village lifecycle precisely:
+  its ADMIN verify transition establishes public Village eligibility; advisory
+  VerificationRecord decisions do not.
 - Use the contract documentation for exact role/API details instead of guessing.
 - Record any live-demo findings separately; they are not implied by this runbook.

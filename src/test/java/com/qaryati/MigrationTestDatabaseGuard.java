@@ -1,6 +1,5 @@
 package com.qaryati;
 
-import com.qaryati.heritage.DedicatedPostgresSafety;
 import org.flywaydb.core.Flyway;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -17,6 +16,7 @@ import javax.sql.XADataSource;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -31,10 +31,19 @@ import java.util.Set;
 public final class MigrationTestDatabaseGuard
         implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
+    enum RejectionCategory {
+        APPROVAL, CONFIGURATION, CONNECTION, IDENTITY, FRESHNESS
+    }
+
     public static final String APPROVAL_VARIABLE = "QARYATI_MIGRATION_TESTS";
-    static final String URL = DedicatedPostgresSafety.URL;
+    static final String HOST = "127.0.0.1";
+    static final int PORT = 5432;
+    static final String DATABASE = "qaryati_v3_migration_20261130";
+    static final String USERNAME = "qaryati_v3_migrator";
+    static final String URL = "jdbc:postgresql://" + HOST + ":" + PORT + "/" + DATABASE;
     static final String SAFETY_SOURCE = "migration-test-safety";
-    static final String IDENTITY_SQL = "SELECT pg_catalog.current_database(), current_user";
+    static final String IDENTITY_SQL = "SELECT pg_catalog.current_database(), current_user, "
+            + "pg_catalog.host(pg_catalog.inet_server_addr()), pg_catalog.inet_server_port()";
     // Inspect metadata/existence only; never read subscription or user-mapping options.
     static final String FRESHNESS_SQL = """
             WITH target_public AS (
@@ -86,20 +95,23 @@ public final class MigrationTestDatabaseGuard
     @Override
     public void initialize(ConfigurableApplicationContext context) {
         try {
-            if (context.isActive() || context.getParent() != null) throw rejected();
+            if (context.isActive() || context.getParent() != null) throw rejected(RejectionCategory.CONFIGURATION);
             var environment = context.getEnvironment();
-            // Reuse the pure preflight validator, never the no-migrations initializer.
-            DedicatedPostgresSafety.validate(environment, approved);
-            rejectUnsupportedOverrides(environment);
-            if (!(context.getBeanFactory() instanceof DefaultListableBeanFactory factory)) throw rejected();
+            validateInitialEnvironment(environment);
+            if (!(context.getBeanFactory() instanceof DefaultListableBeanFactory factory)) {
+                throw rejected(RejectionCategory.CONFIGURATION);
+            }
             if (factory.getParentBeanFactory() != null || factory.isConfigurationFrozen()
                     || factory.isAlias("dataSource") || factory.containsBeanDefinition("dataSource")
                     || factory.containsSingleton("dataSource")
                     || factory.getBeanNamesForType(DataSource.class, false, false).length != 0
-                    || factory.getBeanNamesForType(XADataSource.class, false, false).length != 0) throw rejected();
+                    || factory.getBeanNamesForType(XADataSource.class, false, false).length != 0) {
+                throw rejected(RejectionCategory.CONFIGURATION);
+            }
 
-            var source = new MigrationDataSource(environment.getRequiredProperty("spring.datasource.username"),
-                    environment.getRequiredProperty("spring.datasource.password"));
+            String password = environment.getRequiredProperty("spring.datasource.password");
+            if (password.isBlank()) throw rejected(RejectionCategory.CONFIGURATION);
+            var source = new MigrationDataSource(password);
             verifyFreshness(source);
 
             // A typed definition makes Boot back off; its supplier returns the exact
@@ -113,74 +125,111 @@ public final class MigrationTestDatabaseGuard
                 var names = candidate.getBeanNamesForType(DataSource.class, false, false);
                 if (candidate != factory || candidate.getBeanDefinition("dataSource") != definition
                         || names.length != 1 || !names[0].equals("dataSource")
-                        || candidate.getBeanNamesForType(XADataSource.class, false, false).length != 0) throw rejected();
+                        || candidate.getBeanNamesForType(XADataSource.class, false, false).length != 0) {
+                    throw rejected(RejectionCategory.CONFIGURATION);
+                }
                 candidate.addBeanPostProcessor(new SameDataSourceEnforcer(source));
             });
-            environment.getPropertySources().addFirst(new MapPropertySource(SAFETY_SOURCE, migrationProperties()));
-        } catch (SQLException | RuntimeException failure) {
+            environment.getPropertySources().addFirst(new MapPropertySource(SAFETY_SOURCE, migrationProperties(password)));
+        } catch (GuardRejection failure) {
+            throw failure;
+        } catch (SQLException failure) {
             // Property conversion and driver errors can contain credentials or URLs.
-            throw rejected();
+            throw rejected(RejectionCategory.CONNECTION);
+        } catch (RuntimeException failure) {
+            throw rejected(RejectionCategory.CONFIGURATION);
         }
     }
 
-    private static void rejectUnsupportedOverrides(ConfigurableEnvironment environment) {
-        Set<String> datasourceKeys = Set.of("springdatasourceurl", "springdatasourceusername",
-                "springdatasourcepassword", "springdatasourcedriverclassname");
-        Set<String> jpaKeys = Set.of("springjpahibernateddlauto", "springjpagenerateddl",
-                "springjpashowsql", "springjpaopeninview", "springjpapropertieshibernatehbm2ddlauto",
-                "springjpapropertiesjakartapersistenceschemagenerationdatabaseaction",
-                "springjpapropertiesjakartapersistenceschemagenerationscriptsaction");
+    private void validateInitialEnvironment(ConfigurableEnvironment environment) {
+        if (!approved) throw rejected(RejectionCategory.APPROVAL);
+        if (!Arrays.equals(environment.getActiveProfiles(), new String[]{"test"})) {
+            throw rejected(RejectionCategory.CONFIGURATION);
+        }
         for (var source : environment.getPropertySources()) {
-            if (!(source instanceof EnumerablePropertySource<?> enumerable)) continue;
+            if (source.getClass().getName().equals(
+                    "org.springframework.boot.context.properties.source.ConfigurationPropertySourcesPropertySource")
+                    || source instanceof org.springframework.core.env.PropertySource.StubPropertySource
+                    || source.getClass().getName().equals("org.springframework.boot.env.RandomValuePropertySource")) continue;
+            if (!(source instanceof EnumerablePropertySource<?> enumerable)) throw rejected(RejectionCategory.CONFIGURATION);
             boolean packaged = source.getName().startsWith("Config resource 'class path resource [application")
                     && (source.getName().contains("[application.properties]")
                     || source.getName().contains("[application-test.properties]"));
             for (String name : enumerable.getPropertyNames()) {
                 String key = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-                if (key.startsWith("springdatasource") && !datasourceKeys.contains(key)) throw rejected();
-                if ((key.startsWith("springjpa") && !jpaKeys.contains(key)) || key.startsWith("hibernate")
-                        || key.startsWith("jakartapersistence") || key.startsWith("javaxpersistence")
-                        || key.startsWith("jdbc")) throw rejected();
-                if (key.startsWith("springflyway")) {
-                    String value = environment.resolveRequiredPlaceholders(String.valueOf(source.getProperty(name)));
-                    if (packaged && name.equals("spring.flyway.enabled") && value.equals("true")) continue;
-                    if (packaged && name.equals("spring.flyway.clean-disabled") && value.equals("true")) continue;
-                    // Even a matching Flyway URL/user creates an independent datasource.
-                    throw rejected();
-                }
+                String value = environment.resolveRequiredPlaceholders(String.valueOf(source.getProperty(name)));
                 if (key.equals("springprofilesactive")
-                        && !"test".equals(source.getProperty(name))) throw rejected();
+                        && !"test".equals(value)) throw rejected(RejectionCategory.CONFIGURATION);
                 if (key.startsWith("springconfig") || key.equals("springapplicationjson")
                         || key.equals("springprofilesinclude") || key.startsWith("springprofilesgroup")
                         || key.startsWith("springr2dbc") || key.startsWith("springjta")
                         || key.equals("springmainsources") || key.equals("springmainlazyinitialization")
                         || key.equals("springmainwebapplicationtype") || key.equals("springautoconfigureexclude")
-                        || key.equals("contextinitializerclasses") || key.equals("contextlistenerclasses")) throw rejected();
+                        || key.equals("contextinitializerclasses") || key.equals("contextlistenerclasses")) {
+                    throw rejected(RejectionCategory.CONFIGURATION);
+                }
+                if (databaseRoutingOrDdlKey(key)
+                        && (!packaged || !allowedPackagedDefault(key, value))) {
+                    throw rejected(RejectionCategory.CONFIGURATION);
+                }
             }
         }
+    }
+
+    private static boolean databaseRoutingOrDdlKey(String key) {
+        return key.startsWith("springdatasource") || key.startsWith("springflyway")
+                || key.startsWith("springjpa") || key.startsWith("springsqlinit")
+                || key.startsWith("springliquibase") || key.startsWith("hibernate")
+                || key.startsWith("jakartapersistence") || key.startsWith("javaxpersistence")
+                || key.startsWith("jdbc") || key.equals("springmainallowbeandefinitionoverriding");
+    }
+
+    private static boolean allowedPackagedDefault(String key, String value) {
+        return switch (key) {
+            // These are ordinary application/test defaults. They are never used by this initializer:
+            // the fixed migration-only datasource below replaces them before context refresh.
+            case "springdatasourceurl" -> value.equals("jdbc:postgresql://localhost:5432/qaryati_db")
+                    || value.equals("jdbc:postgresql://localhost:5432/qaryati_test_db");
+            case "springdatasourceusername" -> value.equals("postgres");
+            case "springdatasourcepassword" -> !value.isBlank();
+            case "springjpahibernateddlauto" -> Set.of("none", "validate").contains(value);
+            case "springjpashowsql", "springjpaopeninview" -> Set.of("true", "false").contains(value);
+            case "springflywayenabled" -> value.equals("true");
+            case "springflywaycleandisabled" -> value.equals("true");
+            default -> false;
+        };
     }
 
     private static void verifyFreshness(MigrationDataSource source) throws SQLException {
-        try (Connection connection = source.openReadOnlyConnection()) {
-            try {
-                try (var statement = connection.createStatement()) {
-                    statement.setQueryTimeout(5);
-                    try (var result = statement.executeQuery(FRESHNESS_SQL)) {
-                        if (!result.next() || !result.getBoolean(1)
-                                || result.getBoolean(2) || result.getBoolean(3)) throw rejected();
+        try {
+            try (Connection connection = source.openReadOnlyConnection()) {
+                try {
+                    try (var statement = connection.createStatement()) {
+                        statement.setQueryTimeout(5);
+                        try (var result = statement.executeQuery(FRESHNESS_SQL)) {
+                            if (!result.next() || !result.getBoolean(1)
+                                    || result.getBoolean(2) || result.getBoolean(3)) {
+                                throw rejected(RejectionCategory.FRESHNESS);
+                            }
+                        }
                     }
+                } finally {
+                    connection.rollback();
                 }
-            } finally {
-                connection.rollback();
             }
+        } catch (GuardRejection failure) {
+            throw failure;
+        } catch (SQLException | RuntimeException failure) {
+            throw rejected(RejectionCategory.FRESHNESS);
         }
     }
 
-    private static Map<String, Object> migrationProperties() {
-        var properties = new HashMap<>(DedicatedPostgresSafety.safetyProperties(true));
-        // Our fixed datasource is not a configurable Hikari datasource.
-        properties.remove("spring.datasource.type");
-        properties.remove("spring.datasource.hikari.jdbc-url");
+    private static Map<String, Object> migrationProperties(String password) {
+        var properties = new HashMap<String, Object>();
+        properties.put("spring.datasource.url", URL);
+        properties.put("spring.datasource.username", USERNAME);
+        properties.put("spring.datasource.password", password);
+        properties.put("spring.datasource.driver-class-name", "org.postgresql.Driver");
         properties.put("spring.flyway.enabled", "true");
         properties.put("spring.flyway.clean-disabled", "true");
         properties.put("spring.flyway.baseline-on-migrate", "false");
@@ -189,15 +238,28 @@ public final class MigrationTestDatabaseGuard
         properties.put("spring.flyway.schemas", "public");
         properties.put("spring.flyway.default-schema", "public");
         properties.put("spring.flyway.table", "flyway_schema_history");
-        properties.put("spring.flyway.target", "2");
+        properties.put("spring.flyway.target", "3");
         properties.put("spring.flyway.out-of-order", "false");
         properties.put("spring.flyway.validate-on-migrate", "true");
+        properties.put("spring.liquibase.enabled", "false");
+        properties.put("spring.sql.init.mode", "never");
+        properties.put("spring.jpa.generate-ddl", "false");
+        properties.put("spring.jpa.hibernate.ddl-auto", "validate");
+        properties.put("spring.jpa.properties.hibernate.hbm2ddl.auto", "validate");
+        properties.put("spring.jpa.properties.jakarta.persistence.schema-generation.database.action", "validate");
+        properties.put("spring.jpa.properties.jakarta.persistence.schema-generation.scripts.action", "none");
+        properties.put("spring.main.allow-bean-definition-overriding", "false");
         return properties;
     }
 
-    private static IllegalStateException rejected() {
-        return new IllegalStateException("Migration tests require an independently approved, disposable empty "
-                + "test database and supported configuration; details withheld");
+    private static GuardRejection rejected(RejectionCategory category) {
+        return new GuardRejection(category);
+    }
+
+    static final class GuardRejection extends IllegalStateException {
+        GuardRejection(RejectionCategory category) {
+            super("Migration test rejected: " + category + "; details withheld");
+        }
     }
 
     static final class SameDataSourceEnforcer implements BeanPostProcessor {
@@ -209,20 +271,22 @@ public final class MigrationTestDatabaseGuard
 
         @Override
         public Object postProcessBeforeInitialization(Object bean, String name) {
-            if ((bean instanceof DataSource && bean != expected) || bean instanceof XADataSource) throw rejected();
+            if ((bean instanceof DataSource && bean != expected) || bean instanceof XADataSource) {
+                throw rejected(RejectionCategory.CONFIGURATION);
+            }
             if (bean instanceof Flyway flyway && (flyway.getConfiguration() == null
-                    || flyway.getConfiguration().getDataSource() != expected)) throw rejected();
+                    || flyway.getConfiguration().getDataSource() != expected)) {
+                throw rejected(RejectionCategory.CONFIGURATION);
+            }
             return bean;
         }
     }
 
     static final class MigrationDataSource extends AbstractDataSource {
-        private final String username;
         private final Properties credentials = new Properties();
 
-        MigrationDataSource(String username, String password) {
-            this.username = username;
-            credentials.setProperty("user", username);
+        MigrationDataSource(String password) {
+            credentials.setProperty("user", USERNAME);
             credentials.setProperty("password", password);
             credentials.setProperty("connectTimeout", "5");
             credentials.setProperty("socketTimeout", "10");
@@ -249,27 +313,38 @@ public final class MigrationTestDatabaseGuard
                     connection.setAutoCommit(false);
                     transactionStarted = true;
                 }
-                if (!"PostgreSQL".equals(connection.getMetaData().getDatabaseProductName())) throw rejected();
+                if (!"PostgreSQL".equals(connection.getMetaData().getDatabaseProductName())) {
+                    throw rejected(RejectionCategory.IDENTITY);
+                }
                 try (var statement = connection.createStatement()) {
                     statement.setQueryTimeout(5);
                     try (var result = statement.executeQuery(IDENTITY_SQL)) {
-                        if (!result.next() || !"qaryati_test_db".equals(result.getString(1))
-                                || !username.equals(result.getString(2))) throw rejected();
+                        if (!result.next() || !DATABASE.equals(result.getString(1))
+                                || !USERNAME.equals(result.getString(2))
+                                || !HOST.equals(result.getString(3)) || PORT != result.getInt(4)) {
+                            throw rejected(RejectionCategory.IDENTITY);
+                        }
                     }
                 }
                 return connection;
+            } catch (GuardRejection failure) {
+                if (connection != null) {
+                    if (transactionStarted) try { connection.rollback(); } catch (SQLException ignored) { }
+                    try { connection.close(); } catch (SQLException ignored) { }
+                }
+                throw failure;
             } catch (SQLException | RuntimeException failure) {
                 if (connection != null) {
                     if (transactionStarted) try { connection.rollback(); } catch (SQLException ignored) { }
                     try { connection.close(); } catch (SQLException ignored) { }
                 }
-                throw new SQLException("Migration datasource connection or identity rejected; details withheld");
+                throw rejected(RejectionCategory.CONNECTION);
             }
         }
 
         @Override
         public Connection getConnection(String username, String password) throws SQLException {
-            throw new SQLException("Per-call migration datasource credentials are prohibited");
+            throw new SQLException("Migration test rejected: CONFIGURATION; details withheld");
         }
     }
 }
