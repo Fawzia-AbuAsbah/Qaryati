@@ -131,6 +131,8 @@ class HistoricalEventControllerTest {
         org.mockito.Mockito.when(repository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(record));
         org.mockito.Mockito.when(repository.findVisiblePage(org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(java.util.List.of(record)));
+        org.mockito.Mockito.when(links.sourceIdsByEventIds(java.util.List.of(1L)))
+                .thenReturn(java.util.Map.of(1L, java.util.List.of(2L)));
         mvc.perform(post(BASE).with(user).contentType(MediaType.APPLICATION_JSON).content(JSON))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", BASE + "/1"))
                 .andExpect(jsonPath("$.verificationStatus").value("DRAFT"));
