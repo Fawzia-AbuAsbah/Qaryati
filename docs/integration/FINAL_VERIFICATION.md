@@ -143,6 +143,22 @@ OPEN/IN_REVIEW conflicts. Canonical edits and verification stay separate from
 the conflict decision. The Beita pilot exercised provenance, publication and
 audit without raising a conflict on the published record.
 
+On the separately approved target, link a source to a test draft with EDITOR.
+Read it back with VIEWER before trying a mutation. To exercise the write
+sequence, EDITOR sends `POST /api/v1/data-conflicts` with
+`entityType: "VILLAGE"`, the draft's `entityId`, a `fieldName` and two
+explicitly synthetic entries in `conflictingValues`. Expect 201 and OPEN,
+and retain the returned conflict ID. Use valid requests and confirm VIEWER
+gets 403 before attempting the positive sequence. ADMIN first retrieves
+`/api/v1/villages/{id}/review`; an attempt to verify the blocked draft must
+give 409. Then ADMIN sends `PATCH /api/v1/data-conflicts/{id}/review` and
+`PATCH /api/v1/data-conflicts/{id}/resolve` with `resolutionNotes`. Expect
+IN_REVIEW and RESOLVED in order. Verify the claims, reviewer, actor and
+CREATE/UPDATE audit snapshots, and confirm canonical content is unchanged.
+Fetch a fresh village review before any approved verification. Compare
+public visibility and source linkage before and after verification. Stop on
+an unexpected authorization result. No part of this sequence targets Beita.
+
 For a live VIEWER verification, first independently confirm the disposable
 instance's JDBC target, project, database ownership and designated fixture
 identity. Use an existing enabled VIEWER account for that instance and
@@ -176,6 +192,33 @@ architecture, publication, public API and supporting-domain tests. The new
 with MockMvc against mocked persistence. It checks anonymous 401, VIEWER
 entity reads, and denied queue/creation/review/resolution operations without
 repository or audit side effects.
+
+The follow-up submission audit ran 207 selected tests successfully, including
+the ADMIN conflict lifecycle regression, the new correlation/audit cases and
+the Modulith test. The lifecycle test rejects premature resolution, observes
+IN_REVIEW and RESOLVED with a real security chain and mocked persistence,
+and checks that claims and the resolution audit snapshot are preserved.
+
+## Request correlation and operational logging
+
+`RequestCorrelationFilter` assigns a server-generated UUID to each synchronous
+servlet request before the security chain. It records elapsed milliseconds
+and response status at INFO when the chain returns. If an exception escapes,
+the WARN event contains only the identifier and duration, and the original
+exception propagates. The filter does not read incoming IDs or log URLs,
+queries, headers, bodies, identities or exception messages. It restores the
+previous MDC value when the request ends. The security and API response
+contracts are unchanged, including response headers.
+
+`AuditLogService` copies that same UUID into the existing nullable
+`audit_logs.correlation_id` column for HTTP-originated events. Non-HTTP
+operations retain null. This does not require a migration. Tests cover unique
+identifiers, safe metadata, cleanup on success and exception, preservation of
+the error, and the value saved by the audit service. The running demo and
+performance apps were not rebuilt. To observe correlation after a separately
+approved deployment, join operational log entries and authorized audit records
+by the same identifier. The logger can be configured using
+`logging.level.com.qaryati.common.RequestCorrelationFilter`.
 
 ## Performance experiment
 

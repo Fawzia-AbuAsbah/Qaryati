@@ -1,5 +1,6 @@
 package com.qaryati.dataquality.service;
 
+import com.qaryati.common.RequestCorrelationFilter;
 import com.qaryati.dataquality.entity.AuditLog;
 import com.qaryati.dataquality.repository.AuditLogRepository;
 import com.qaryati.security.api.UserLookup;
@@ -10,6 +11,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -55,6 +58,20 @@ class AuditLogServiceTest {
         assertEquals(Map.of("name", "after"), log.getAfterData());
         assertEquals("Changed", log.getReason());
         assertNull(log.getCorrelationId());
+    }
+
+    @Test
+    void storesTheGeneratedHttpCorrelationIdWithTheAudit() throws Exception {
+        authenticate("reviewer");
+        when(lookup.findByUsername("reviewer")).thenReturn(Optional.of(new UserSummary(42L, true)));
+        new RequestCorrelationFilter().doFilter(new MockHttpServletRequest(),
+                new MockHttpServletResponse(), (request, response) -> {
+                    var id = RequestCorrelationFilter.currentId();
+                    assertNotNull(id);
+                    record();
+                    verify(repository).save(argThat(log -> id.equals(log.getCorrelationId())));
+                });
+        assertNull(RequestCorrelationFilter.currentId());
     }
 
     @Test

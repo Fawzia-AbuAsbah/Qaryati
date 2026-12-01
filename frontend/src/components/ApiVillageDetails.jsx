@@ -18,8 +18,15 @@ import { catalogueName, usePublicGeographicCatalogues } from '../services/usePub
 import PublicPopulationSection from './PublicPopulationSection.jsx'
 import PublicHeritageSections from './PublicHeritageSections.jsx'
 
-function Field({ label, value }) {
-  return <p><strong>{label}: </strong><bdi>{value ?? 'غير متاح'}</bdi></p>
+function Field({ label, value, catalogueStatus }) {
+  const role = catalogueStatus === 'error' ? 'alert' : catalogueStatus === 'loading' ? 'status' : undefined
+  return <p role={role}><strong>{label}: </strong><bdi>{value ?? 'غير متاح'}</bdi></p>
+}
+
+function catalogueLabel(catalogue, id, fallback) {
+  if (catalogue.status === 'loading') return 'جارٍ تحميل البيانات…'
+  if (catalogue.status === 'error') return 'تعذر تحميل البيانات'
+  return catalogueName(catalogue, id) ?? fallback
 }
 
 function ProtectedVillagePanels({ village }) {
@@ -37,13 +44,16 @@ function ProtectedVillagePanels({ village }) {
 
 function ApiVillageContent({ village, returnTo, returnLabel, catalogues }) {
   const mapHref = villageMapHref(village, villageDetailsService, villageMapService)
-  const governorate = catalogueName(catalogues.governorates, village.governorateId)
-  const localAuthority = catalogueName(catalogues.localAuthorities, village.localAuthorityId)
+  const governorate = catalogueLabel(catalogues.governorates, village.governorateId, 'اسم المحافظة غير متاح')
+  const hasLocalAuthority = village.localAuthorityId != null
+  const localAuthority = hasLocalAuthority
+    ? catalogueLabel(catalogues.localAuthorities, village.localAuthorityId, 'اسم الهيئة المحلية غير متاح')
+    : 'غير محددة'
   return <>
     <div className="page-banner"><div className="shell">
       <nav aria-label="مسار الصفحة"><Link to={returnTo}>{returnLabel}</Link> / <span aria-current="page">{village.name}</span></nav>
       <h1>{village.name}</h1>
-      <p className="location"><MapPin size={18} aria-hidden="true" />{governorate ?? 'اسم المحافظة غير متاح'}</p>
+      <p className="location"><MapPin size={18} aria-hidden="true" />{governorate}</p>
     </div></div>
     <div className="shell section details">
       <section className="detail-panel">
@@ -54,13 +64,9 @@ function ApiVillageContent({ village, returnTo, returnLabel, catalogues }) {
         <Field label="الارتفاع (متر)" value={village.elevationM} />
         <Field label="المساحة (كم²)" value={village.areaKm2} />
         <Field label="معرّف المحافظة" value={village.governorateId} />
-        <Field label="معرّف الهيئة المحلية" value={village.localAuthorityId} />
-        <Field label="المحافظة" value={governorate} />
-        <Field label="الهيئة المحلية" value={localAuthority} />
-        {catalogues.governorates.status === 'loading' && <p role="status">جارٍ تحميل اسم المحافظة…</p>}
-        {catalogues.governorates.status === 'error' && <p role="alert">تعذّر تحميل اسم المحافظة.</p>}
-        {village.governorateId && catalogues.localAuthorities.status === 'loading' && <p role="status">جارٍ تحميل اسم الهيئة المحلية…</p>}
-        {village.governorateId && catalogues.localAuthorities.status === 'error' && <p role="alert">تعذّر تحميل اسم الهيئة المحلية.</p>}
+        <Field label="معرّف الهيئة المحلية" value={village.localAuthorityId ?? 'غير محددة'} />
+        <Field label="المحافظة" value={governorate} catalogueStatus={catalogues.governorates.status} />
+        <Field label="الهيئة المحلية" value={localAuthority} catalogueStatus={hasLocalAuthority ? catalogues.localAuthorities.status : undefined} />
         <Field label="خط العرض" value={village.latitude} /><Field label="خط الطول" value={village.longitude} />
         {mapHref ? <Link className="button primary" to={mapHref}><MapPin size={18} aria-hidden="true" />عرض الموقع على الخريطة</Link>
           : <p>موقع القرية على الخريطة غير متاح حاليًا.</p>}
@@ -81,7 +87,10 @@ export default function ApiVillageDetails() {
   const { href: returnTo, label: returnLabel } = detailsReturnNavigation(location.state)
   const load = useCallback(signal => villageDetailsService.getVillage(id, { signal }), [id])
   const { data: village, ...state } = useExplorerData(load)
-  const catalogues = usePublicGeographicCatalogues({ service: villageDetailsService, governorateId: village?.governorateId ?? null })
+  const catalogues = usePublicGeographicCatalogues({
+    service: villageDetailsService,
+    governorateId: village?.localAuthorityId == null ? null : village.governorateId,
+  })
   const title = detailsPageTitle({ ...state, village })
   useLayoutEffect(() => { document.title = title }, [title])
   if (!village) return <div className="shell section">

@@ -1,6 +1,7 @@
 
 package com.qaryati.dataquality.service;
 
+import com.qaryati.common.RequestCorrelationFilter;
 import com.qaryati.dataquality.entity.AuditLog;
 import com.qaryati.dataquality.repository.AuditLogRepository;
 import com.qaryati.security.api.UserLookup;
@@ -100,7 +101,7 @@ public class AuditLogService {
                 action,
                 beforeData,
                 afterData,
-                null,
+                RequestCorrelationFilter.currentId(),
                 reason
         );
 
