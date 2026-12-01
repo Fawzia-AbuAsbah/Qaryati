@@ -10,6 +10,12 @@ import com.qaryati.dataquality.api.VillageAgricultureAuditSnapshot;
 import com.qaryati.dataquality.api.EconomicActivityAuditSnapshot;
 import com.qaryati.dataquality.api.CommunityFacilityAuditSnapshot;
 import com.qaryati.dataquality.api.VillageAuditSnapshot;
+import com.qaryati.dataquality.api.HeritageVerificationAction;
+import com.qaryati.dataquality.api.HeritageVerificationAuditSnapshot;
+import com.qaryati.dataquality.api.PopulationVerificationAction;
+import com.qaryati.dataquality.api.PopulationVerificationAuditSnapshot;
+import com.qaryati.dataquality.api.VillageVerificationAction;
+import com.qaryati.dataquality.api.VillageVerificationAuditSnapshot;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashMap;
@@ -17,6 +23,50 @@ import java.util.Map;
 
 @Service
 public class AuditWriterService implements AuditWriter {
+    @Override @Transactional
+    public void recordVillageHistoryVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        recordVerification("VILLAGE_HISTORY", id, action, before, after, reason);
+    }
+
+    @Override @Transactional
+    public void recordHistoricalEventVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        recordVerification("HISTORICAL_EVENT", id, action, before, after, reason);
+    }
+
+    @Override @Transactional
+    public void recordHeritageSiteVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        recordVerification("HERITAGE_SITE", id, action, before, after, reason);
+    }
+
+    @Override @Transactional
+    public void recordCulturalHeritageVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        recordVerification("CULTURAL_HERITAGE", id, action, before, after, reason);
+    }
+
+    private void recordVerification(String type, Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason) {
+        if (action == null || before == null || after == null
+                || !before.villageId().equals(after.villageId()) || !before.sourceIds().equals(after.sourceIds()))
+            throw new IllegalArgumentException("Invalid verification audit state");
+        boolean verify = action == HeritageVerificationAction.VERIFY;
+        if (verify ? !before.verificationStatus().equals("DRAFT") || !after.verificationStatus().equals("VERIFIED")
+                || after.sourceIds().isEmpty() || after.sourceIds().stream().anyMatch(sourceId -> sourceId <= 0)
+                : before.verificationStatus().equals("DRAFT") || !after.verificationStatus().equals("DRAFT")
+                || reason == null || reason.isBlank())
+            throw new IllegalArgumentException("Invalid verification audit transition");
+        auditLogService.record(type, id, verify ? "VERIFY" : "UPDATE", verificationSnapshot(before),
+                verificationSnapshot(after), verify ? "Heritage record verified" : reason);
+    }
+
+    private Map<String, Object> verificationSnapshot(HeritageVerificationAuditSnapshot value) {
+        return Map.of("villageId", value.villageId(), "verificationStatus", value.verificationStatus(),
+                "sourceIds", value.sourceIds(), "reviewedContentHash", value.reviewedContentHash());
+    }
+
     @Override @Transactional
     public void recordCulturalHeritage(Long culturalHeritageId, AuditAction action,
             com.qaryati.dataquality.api.CulturalHeritageAuditSnapshot before,
@@ -202,6 +252,55 @@ public class AuditWriterService implements AuditWriter {
                 : "Domain record " + action.name();
         auditLogService.record("VILLAGE", villageId, action.name(), villageSnapshot(before),
                 villageSnapshot(after), reason);
+    }
+
+    @Override @Transactional
+    public void recordVillageVerification(Long villageId, VillageVerificationAction action,
+            VillageVerificationAuditSnapshot before, VillageVerificationAuditSnapshot after, String reason) {
+        if (villageId == null || villageId <= 0 || action == null || before == null || after == null
+                || before.archived() || after.archived() || !before.sourceIds().equals(after.sourceIds()))
+            throw new IllegalArgumentException("Invalid village verification audit state");
+        boolean verify = action == VillageVerificationAction.VERIFY;
+        if (verify ? !before.status().equals("DRAFT") || !after.status().equals("VERIFIED")
+                || after.sourceIds().isEmpty() || after.sourceIds().stream().anyMatch(sourceId -> sourceId <= 0)
+                : before.status().equals("DRAFT") || !after.status().equals("DRAFT")
+                || reason == null || reason.isBlank())
+            throw new IllegalArgumentException("Invalid village verification audit transition");
+        auditLogService.record("VILLAGE", villageId, verify ? "VERIFY" : "UPDATE", villageVerificationSnapshot(before),
+                villageVerificationSnapshot(after), verify ? "Village verified" : reason);
+    }
+
+    @Override @Transactional
+    public void recordPopulationVerification(Long recordId, PopulationVerificationAction action,
+            PopulationVerificationAuditSnapshot before, PopulationVerificationAuditSnapshot after, String reason) {
+        if (recordId == null || recordId <= 0 || action == null || before == null || after == null
+                || !before.villageId().equals(after.villageId()) || !before.sourceId().equals(after.sourceId()))
+            throw new IllegalArgumentException("Invalid population verification audit state");
+        boolean verify = action == PopulationVerificationAction.VERIFY;
+        if (verify ? !before.status().equals("DRAFT") || !after.status().equals("VERIFIED") || after.sourceId() <= 0
+                : before.status().equals("DRAFT") || !after.status().equals("DRAFT") || reason == null || reason.isBlank())
+            throw new IllegalArgumentException("Invalid population verification audit transition");
+        auditLogService.record("POPULATION_RECORD", recordId, verify ? "VERIFY" : "UPDATE",
+                populationVerificationSnapshot(before), populationVerificationSnapshot(after),
+                verify ? "Population record verified" : reason);
+    }
+
+    private Map<String, Object> populationVerificationSnapshot(PopulationVerificationAuditSnapshot value) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("villageId", value.villageId());
+        data.put("sourceId", value.sourceId());
+        data.put("verificationStatus", value.status());
+        data.put("reviewedContentHash", value.reviewedContentHash());
+        return data;
+    }
+
+    private Map<String, Object> villageVerificationSnapshot(VillageVerificationAuditSnapshot value) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("status", value.status());
+        data.put("archived", value.archived());
+        data.put("sourceIds", value.sourceIds());
+        data.put("reviewedContentHash", value.reviewedContentHash());
+        return data;
     }
 
     private Map<String, Object> villageSnapshot(VillageAuditSnapshot value) {

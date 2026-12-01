@@ -1,5 +1,71 @@
 # Historical Event source and audit integration
 
+## Phase 6.2-B: protected History and Heritage verification
+
+Heritage now owns ADMIN-only `GET /{id}/review`, `POST /{id}/verify` and
+`POST /{id}/reopen` under each existing base route:
+`/api/v1/village-historical-overviews`, `/api/v1/historical-events`,
+`/api/v1/heritage-sites` and `/api/v1/cultural-heritage`.
+These routes do not alter the existing protected CRUD DTOs or provide public GET APIs.
+
+Review and successful mutations return HTTP 200 with `Cache-Control: no-store` and
+`{ "record": <existing protected record DTO>, "reviewToken": "<64 lowercase hex characters>" }`.
+The review read uses a REPEATABLE_READ transaction so content and associations come
+from one snapshot. Verify accepts only `{ "reviewToken": "..." }`; reopen accepts
+only `{ "reviewToken": "...", "reason": "nonblank reason" }`. Unknown fields are
+rejected. Missing/malformed requests return 400, missing records return 404, and
+stale tokens or unsupported transitions return 409. Anonymous requests return 401;
+authenticated VIEWER and EDITOR requests return 403. ADMIN alone is sufficient.
+
+Verify permits only DRAFT -> VERIFIED. It locks the record, rereads persisted source
+associations, compares the review token, checks an existing unarchived VERIFIED parent,
+requires at least one existing linked source, and validates entity constraints and
+required publication text. Required text is overview; event title/description; site
+name; and cultural name/description. Nullable site content and event date precision
+retain their existing semantics. CRUD validation is unchanged.
+
+Reopen permits VERIFIED, UNDER_REVIEW, REJECTED or DISPUTED -> DRAFT, requires a fresh
+token and nonblank reason, and intentionally skips parent eligibility and source
+existence checks so records with broken references can be withdrawn and repaired.
+Persisted nonpositive legacy source IDs remain in review/reopen metadata for repair;
+verification rejects them explicitly, including at the transition audit boundary.
+The parent village is never changed. Fresh approval is required after draft edits.
+
+Tokens use SHA-256 over a versioned, fixed-order canonical binary representation with
+named fields, type tags, explicit nulls and length-prefixed UTF-8. Identity, parent ID,
+status, every editable field (including event description and site condition notes),
+and sorted distinct source IDs are included. Decimal scale is normalized; generated
+timestamps and shared source metadata are excluded. Tokens are preconditions, never
+credentials. They provide no persistent revision history: restoring identical
+content/status/associations can reproduce a token, including after verify/reopen (ABA).
+Shared source metadata edits do not automatically invalidate approval.
+
+The public Data Quality audit API adds `HeritageVerificationAction` and
+`HeritageVerificationAuditSnapshot(villageId, verificationStatus, sourceIds, reviewedContentHash)`
+and four typed `AuditWriter.record*Verification` methods. VERIFY maps to audit action
+VERIFY; REOPEN maps to UPDATE and retains its reason. Before/after snapshots contain
+only those four metadata fields. Each hash represents the corresponding canonical
+record state. Descriptions, coordinates, citations and condition notes are never
+copied into transition audit snapshots. Existing actor resolution and timestamps are
+reused, and failures propagate. Existing CRUD AuditAction values and audit snapshots
+remain unchanged. No VerificationRecord rows are created, and VILLAGE verification
+decisions and Data Conflict Resolution retain their existing semantics.
+
+Mutation, child-row write lock, token comparison, validation, persistence and synchronous
+audit all share a REQUIRED transaction. Existing source-link writes now check persisted
+DRAFT status under the same child row lock before changing associations, including
+initial linking. Authorization and domain audit remain the owning caller's obligations;
+all production source-write callers are the four audited Heritage CRUD services, checked
+by an architecture test. These internal integration APIs are not standalone HTTP APIs.
+No parent row lock is added: VillageLookupApi supplies a snapshot, and concurrent parent
+archival can race approval. Public readers must always apply parent eligibility.
+No database schema, migration or persistent revision column is introduced.
+
+Verification tests use plain mocks, MVC slices, and mocked transaction managers only.
+They establish authorization, validation, SQL shape, call ordering, audit mapping and
+transaction-interceptor behavior; they do not prove PostgreSQL rollback, persistence,
+row-lock waiting, deadlock behavior or concurrent correctness.
+
 ## Heritage Site integration
 
 The same `integration` named interface now exports `HeritageSiteSourceLinks` and

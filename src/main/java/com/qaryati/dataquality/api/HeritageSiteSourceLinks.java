@@ -4,7 +4,9 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Existing-source associations only. Heritage owns authorization, ownership and DRAFT checks.
+ * Existing-source associations only. Heritage owns authorization, ownership and domain auditing.
+ * Writes additionally recheck persisted DRAFT status while holding the site row lock;
+ * non-draft writes fail with IllegalStateException. No standalone HTTP source-write route exists.
  * IDs must be positive; missing sites/sources throw NoSuchElementException.
  * Writes require a nonempty collection; duplicates are collapsed. Results are immutable,
  * ascending IDs. Writes join the caller's REQUIRED transaction; callers must flush new

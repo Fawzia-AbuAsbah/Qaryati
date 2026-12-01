@@ -1,0 +1,5 @@
+.heritage-admin { display: grid; gap: 1rem; }
+.heritage-admin .pagination { flex-wrap: wrap; }
+.heritage-admin .heritage-confirm { display: flex; align-items: start; gap: .6rem; }
+.heritage-admin .heritage-confirm input { width: auto; margin-block-start: .4rem; flex: none; }
+.heritage-admin fieldset { min-width: 0; }

@@ -35,9 +35,9 @@ No environment is approved for execution by this document.
 
 [SecurityConfig](../../src/main/java/com/qaryati/security/config/SecurityConfig.java#L19)
 enables method security, disables CSRF for stateless Bearer authentication and
-creates no authentication session. Its only anonymous allowlist is POST login
-and the two public Village GET patterns plus the two exact public geographic
-catalogue collection GETs below. Invalid Bearer headers are still
+creates no authentication session. Its anonymous allowlist is POST login and
+the explicit public Village, geographic catalogue, Population and History/Heritage
+GET routes documented below. Invalid Bearer headers are still
 authenticated and rejected even on otherwise public routes. Do not attach an
 expired token to public browsing requests.
 
@@ -368,6 +368,190 @@ Both requests reject unknown fields. PUT replaces optional scalars; neither set
 of handlers creates reciprocal relations or offers public nested routes.
 
 ## 5. Population and Heritage/historical sections
+
+### Phase 6.3: public History and Heritage backend
+
+These exact GET routes are anonymous. Authenticated roles, including ADMIN, receive
+the same public projections. Other methods and protected routes gain no anonymous access.
+Invalid Bearer headers retain the existing authentication failure behavior.
+
+| Route under `/api/v1/public/villages/{villageId}` | Exact public record fields |
+| --- | --- |
+| `/historical-overview` | `overview:string?` |
+| `/historical-events` | `title:string`, `description:string`, `eventDate:date?`, `yearFrom:int?`, `yearTo:int?`, `datePrecision:DatePrecision` |
+| `/heritage-sites` | `name:string`, `siteType:HeritageSiteType`, `description:string?` |
+| `/cultural-heritage` | `name:string`, `heritageType:CulturalHeritageType`, `description:string` |
+
+Every request independently requires a VERIFIED, unarchived parent village and
+exactly VERIFIED children. Missing, archived and unverified parents produce the
+same structured 404 (`Village not found`), before a child query. Approval makes
+an otherwise eligible child visible; reopening withdraws it. Parent archival or
+loss of VERIFIED status overrides child approval on subsequent request snapshots.
+
+Overview is an unpaged singleton: an eligible village without an approved overview
+returns `200 {"overview":null}`. It accepts no query parameters. Collections accept
+only `page` and `size`, using the five-field Public Population envelope:
+`{"content":[],"page":0,"size":20,"totalElements":0,"totalPages":0}`.
+Page indices are zero-based, size is 1-100, and ordering is ID ascending.
+Blank page/size values use their defaults, as in existing defaulted public pagination;
+duplicate values are rejected even when equal, following public catalogue duplicate
+filter validation. Malformed numbers, nonpositive village IDs, unsupported parameters,
+negative pages and `(long) page * size > Integer.MAX_VALUE` return structured 400.
+An out-of-range page is 200 with empty content and actual totals.
+
+Dedicated DTO constructor queries project only these fields and apply village and
+VERIFIED predicates before paging/counting. Collection count queries use the same
+predicates. A read-only REQUIRED REPEATABLE_READ service transaction covers parent
+lookup, child rows and totals. There are no write locks, and no snapshot guarantee
+across separate pagination requests. Snapshot configuration and query-contract tests
+are database-free. Hibernate also validates the projection, sorted and count queries
+against offline entity metadata, with JDBC metadata/schema access disabled and a
+connection provider that fails before JDBC access. This does not start the application
+or execute SQL; actual PostgreSQL execution/concurrency remain unverified.
+
+Null keys and existing enum/date precision conventions are preserved. No child IDs,
+redundant village IDs, sources/citations, status, reviewers, audit data, review tokens,
+hashes, internal timestamps, site coordinates or condition notes are included.
+Editorial review remains necessary: allowed free text can itself contain sensitive
+information. A DTO allowlist does not sanitize or approve the meaning of that text.
+
+Phase 6.2-B protected review/verify/reopen contracts and existing public Population,
+Village and catalogue contracts remain unchanged. These backend routes do not enable
+frontend section capabilities; frontend integration belongs to Phase 6.4.
+
+Sources: [public controller](../../src/main/java/com/qaryati/heritage/controller/PublicHeritageController.java),
+[public service](../../src/main/java/com/qaryati/heritage/service/PublicHeritageService.java),
+[public DTOs](../../src/main/java/com/qaryati/heritage/dto).
+
+### Phase 6.4-A: public History and Heritage frontend
+
+Explicit API mode now enables four individual capabilities: `historicalOverview`,
+`historicalEvents`, `heritageSites` and `culturalHeritage`. `richSections` remains
+false; no unrelated contract is approved. Mock mode remains the default, uses the
+existing mock Village Details page and does not request these backend routes.
+
+The API Village Details page renders نبذة تاريخية, الأحداث التاريخية, المواقع
+التراثية and التراث الثقافي once each, alongside the existing Population section.
+It reuses `detail-panel`, `heritage-record`, pagination buttons and `PageState`.
+The agriculture/community/economic placeholder remains. Protected panels and
+authentication are unchanged; this phase adds no review or mutation UI.
+
+`publicHeritageService` uses the existing `apiClient` with canonical positive
+village IDs, no token/Authorization header and `credentials: omit`. Overview sends
+no query; collections send only zero-based `page` and `size` (defaults 0 and 20).
+Authentication, sort, filter and other unsupported options are rejected before HTTP.
+There is no protected-endpoint or mock-data fallback, and HTTP/network/malformed
+JSON errors retain the client's existing normalization.
+
+Dedicated public adapters require the exact record/envelope keys above and the
+actual production enums. They preserve nullable overview/site description/date
+fields and reject missing, expanded or inconsistent DTOs. Event precision follows
+`EventDateValidator`: EXACT requires only `eventDate`; YEAR only `yearFrom`;
+PERIOD requires ordered `yearFrom`/`yearTo`; UNKNOWN requires all three to be null.
+Years are 1–2200 where the entity uses year fields. Exact dates retain Java
+LocalDate ISO strings, including signed/expanded years, without JavaScript Date
+conversion or chronological sorting. Known site/cultural enums have Arabic labels.
+Required publication text cannot be blank. Public records acquire no synthetic IDs.
+Page totals must be safe JavaScript integers, agree with the content length and
+requested page/size, and respect backend size/offset bounds.
+
+Each section owns an independent external store using the existing latest-request
+runner. Loading clears stale content; failures show safe Arabic messages and a
+section-only GET retry. A 404 is an unavailable-village error, distinct from a
+successful null overview or empty page. Each collection preserves server order and
+totals with independent pagination. Out-of-range pages offer an explicit return to
+page zero; they do not silently refetch. Village-specific component keys recreate
+all section stores at page zero. Cleanup aborts old requests, and late successes or
+failures are suppressed even if a transport ignores cancellation.
+
+Editorial fields render through React text interpolation, never raw HTML. The
+public allowlist still requires editorial review of the text's meaning. No source,
+review, audit, coordinate or condition-note metadata is expected or displayed.
+Frontend tests exercise adapters, Fetch options, authentication separation, stores,
+SSR output and button callbacks. SSR does not execute browser effects; these checks
+are not browser end-to-end tests or evidence of live backend/database integration.
+
+### Phase 6.4-B: ADMIN History and Heritage review UI
+
+`/heritage-verification` is a protected ADMIN member page. Its navigation link is
+visible only in explicit API mode with `heritageAdminCapability` and a confirmed,
+current ADMIN role from `/auth/me`. Direct routing uses the existing `RequireAuth`
+guard, and the page/service repeat the same role/capability check. ADMIN alone is
+sufficient. Mock mode remains the default and offers no simulated review/mutation.
+The existing authentication decision functions and VILLAGE verification/conflict
+workflows are unchanged; the member-route and safe login-return lists add only this
+application route.
+
+The village picker uses protected `GET /villages` with zero-based page/size,
+optional search (maximum 180 characters) and ID ascending ordering. It also accepts
+a canonical positive village ID to find records whose parent is absent from the
+active picker, including archived villages. Protected module lists use page/size
+and `villageId`; only Cultural Heritage additionally supports `heritageType` and
+`verificationStatus`. Selection changes reset record paging and clear review data.
+
+The four module bases are `/village-historical-overviews`, `/historical-events`,
+`/heritage-sites` and `/cultural-heritage`, under `/api/v1`. Their ADMIN-only workflow:
+
+| Request | Body | Successful response |
+| --- | --- | --- |
+| `GET /{id}/review` | none | `{"record":<protected DTO>,"reviewToken":"<64 lowercase hex>"}` |
+| `POST /{id}/verify` | `{"reviewToken":"<displayed review token>"}` | same envelope; status VERIFIED |
+| `POST /{id}/reopen` | `{"reviewToken":"<displayed review token>","reason":"..."}` | same envelope; status DRAFT |
+
+The review envelope and exact module-specific record fields are validated, including
+record/village identity, enums, explicit nullable fields and source IDs. Dedicated
+adapters preserve editorial whitespace/blank legacy content rather than normalizing
+what the ADMIN sees. Historical dates retain LocalDate precision without timezone
+conversion. Supported legacy nonpositive source IDs are shown for repair and never
+used as source-request paths. Corrupt associations that the backend cannot review
+still require separate remediation.
+
+Source IDs come from the reviewed record. Existing protected `GET /sources` and its
+adapter supply source metadata; only matching entries are shown through the existing
+escaped-text `SourceDetails` component. Missing/invalid references and source-load
+errors are explicit. A linked source is not proof of reliability. Approval is gated
+on loaded metadata for all positive linked source IDs and an explicit confirmation
+of the displayed content/sources. Backend validation remains authoritative for parent
+eligibility, sources, content readiness and concurrency. No publication is promised
+solely because a child became VERIFIED.
+
+Reopening supports VERIFIED, UNDER_REVIEW, REJECTED and DISPUTED, requires a nonblank
+reason and confirmation of withdrawal, and does not depend on parent eligibility or
+successful source metadata loading. The backend declares no reason-length maximum;
+the frontend invents none, matches Java nonblank whitespace rules and preserves the submitted reason. This UI adds no CRUD
+editing or source mutation.
+
+Tokens remain only in transient state, never URLs, browser storage, logs or DOM
+attributes. Mutations bind the original selected module, village, record, token and
+authenticated session. A synchronous submission guard prevents duplicate POSTs.
+Success displays the validated returned status, discards the returned token and
+requires a fresh GET review/confirmation for another mutation. Reopen clears its
+submitted reason. A protected-list GET refresh follows success, but its failure
+never replaces confirmed success or causes a POST retry. The four public sections
+have no shared application cache to invalidate; already-open public views need a
+new GET to observe changed eligibility.
+
+All POST failures invalidate the review. The five-field backend error envelope has
+no distinct stale-token machine code: HTTP 409 can also mean status/source/content/
+parent eligibility conflicts, so the UI gives general conflict guidance. Network,
+server and malformed-success failures describe an uncertain outcome and require an
+explicit GET before another mutation. No POST is retried automatically and no
+replacement token is fetched for automatic approval of unseen content.
+
+GET runners cancel obsolete reads and suppress late results. Selection changes or
+unmount also detach mutations from the UI; abort is not evidence of server rollback.
+Role/session changes fail closed, redact snapshots and unmount/dispose the old
+workspace. A service-instance React key also resets the village picker's local
+search/page/selection when a confirmed profile/session is replaced. Any 401/403 on this service additionally revokes its local access,
+notifies the workspace and cancels its pending work. The user is asked to refresh
+effective roles or sign in again. Existing authenticated request generation checks remain in force.
+No public or mock fallback is used.
+
+Tests exercise strict contracts, the authenticated client, session/selection stores,
+real JSX SSR, route/navigation guards and callbacks. They do not establish browser
+end-to-end behavior, backend integration, database persistence or rollback.
+
+### Existing protected Population and Heritage CRUD
 
 F4 Population filter update: source reviewed on `Fawzia/final-integration`, based
 on `4e2d137`. This update does not claim a live integration or database test run.

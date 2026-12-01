@@ -103,7 +103,7 @@ class CulturalHeritageTest {
         assertThrows(IllegalStateException.class, () -> mapper.updateDraft(request(), heritage));
     }
 
-    @Test void exactVocabularyRequestFieldsAndNoPublicSettersOrTransitions() {
+    @Test void exactVocabularyRequestFieldsAndOnlyGuardedPublicTransitions() {
         assertEquals(Set.of("CRAFT", "FOOD", "TRADITION", "PRACTICE", "OTHER"),
                 new HashSet<>(Arrays.stream(CulturalHeritageType.values()).map(Enum::name).toList()));
         assertThrows(IllegalArgumentException.class, () -> CulturalHeritageType.valueOf("INVALID"));
@@ -117,7 +117,8 @@ class CulturalHeritageTest {
         assertTrue(Arrays.stream(CulturalHeritage.class.getDeclaredMethods())
                 .filter(m -> java.lang.reflect.Modifier.isPublic(m.getModifiers()))
                 .allMatch(m -> Set.of("draft", "reviseDraft", "requireDraftMutation", "getId", "getVillageId",
-                        "getName", "getHeritageType", "getDescription", "getVerificationStatus").contains(m.getName())));
+                        "getName", "getHeritageType", "getDescription", "getVerificationStatus",
+                        "verifyDraft", "reopenForRevision").contains(m.getName())));
     }
 
     static CulturalHeritageRequest request() {

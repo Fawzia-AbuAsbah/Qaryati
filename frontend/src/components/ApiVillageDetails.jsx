@@ -16,6 +16,7 @@ import VillageConflictsPanel from './VillageConflictsPanel.jsx'
 import VillageSourcesPanel from './sources/VillageSourcesPanel.jsx'
 import { catalogueName, usePublicGeographicCatalogues } from '../services/usePublicGeographicCatalogues.js'
 import PublicPopulationSection from './PublicPopulationSection.jsx'
+import PublicHeritageSections from './PublicHeritageSections.jsx'
 
 function Field({ label, value }) {
   return <p><strong>{label}: </strong><bdi>{value ?? 'غير متاح'}</bdi></p>
@@ -65,8 +66,9 @@ function ApiVillageContent({ village, returnTo, returnLabel, catalogues }) {
           : <p>موقع القرية على الخريطة غير متاح حاليًا.</p>}
       </section>
       <PublicPopulationSection villageId={village.id} />
+      <PublicHeritageSections villageId={village.id} />
       <section className="detail-panel"><h2>معلومات إضافية</h2>
-        <p>الأقسام العامة للتاريخ والتراث والزراعة والمرافق والأنشطة الاقتصادية غير متاحة حاليًا.</p>
+        <p>الأقسام العامة للزراعة والمرافق والأنشطة الاقتصادية غير متاحة حاليًا.</p>
       </section>
       <ProtectedVillagePanels village={village} />
     </div>

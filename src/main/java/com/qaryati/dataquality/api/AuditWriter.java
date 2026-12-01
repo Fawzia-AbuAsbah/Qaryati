@@ -2,6 +2,15 @@ package com.qaryati.dataquality.api;
 
 /** Synchronous audit append using the current authenticated, enabled database user. */
 public interface AuditWriter {
+    /** REQUIRED transitions; failures must propagate to the owning mutation transaction. */
+    void recordVillageHistoryVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason);
+    void recordHistoricalEventVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason);
+    void recordHeritageSiteVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason);
+    void recordCulturalHeritageVerification(Long id, HeritageVerificationAction action,
+            HeritageVerificationAuditSnapshot before, HeritageVerificationAuditSnapshot after, String reason);
     /** REQUIRED; complete exact text snapshots, CREATE after only, UPDATE both, DELETE before only. */
     void recordCulturalHeritage(Long culturalHeritageId, AuditAction action,
             CulturalHeritageAuditSnapshot before, CulturalHeritageAuditSnapshot after);
@@ -29,6 +38,12 @@ public interface AuditWriter {
     /** REQUIRED; DELETE represents a soft archive and records an explicit archive reason. */
     void recordVillage(Long villageId, AuditAction action,
             VillageAuditSnapshot before, VillageAuditSnapshot after);
+    /** REQUIRED; VERIFY is stored as VERIFY, REOPEN as UPDATE with the mandatory reason. */
+    void recordVillageVerification(Long villageId, VillageVerificationAction action,
+            VillageVerificationAuditSnapshot before, VillageVerificationAuditSnapshot after, String reason);
+    /** REQUIRED; VERIFY is stored as VERIFY, REOPEN as UPDATE with the mandatory reason. */
+    void recordPopulationVerification(Long recordId, PopulationVerificationAction action,
+            PopulationVerificationAuditSnapshot before, PopulationVerificationAuditSnapshot after, String reason);
     /**
      * Joins the caller's transaction (REQUIRED). The owning service must place its
      * mutation and this call in one transaction and propagate failures for atomic rollback.

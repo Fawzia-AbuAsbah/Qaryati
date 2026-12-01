@@ -3,6 +3,21 @@ import { toBackendId, toRouteId } from './villageAdapters.js'
 export const verificationDecisions = Object.freeze(['VERIFIED', 'REJECTED', 'NEEDS_REVISION'])
 export const verificationDecisionLabels = Object.freeze({ VERIFIED: 'تم التحقق', REJECTED: 'مرفوض', NEEDS_REVISION: 'بحاجة إلى مراجعة' })
 export const verificationEntityTypes = Object.freeze(['VILLAGE'])
+// Server-assigned decision origin. Legacy rows created before origin tracking have no origin; that
+// absence is shown neutrally and is never inferred to be CANONICAL (or MANUAL).
+export const verificationOrigins = Object.freeze(['MANUAL', 'CANONICAL'])
+export const verificationOriginLabels = Object.freeze({ MANUAL: 'قرار مراجعة استشاري', CANONICAL: 'قرار اعتماد رسمي' })
+export const legacyVerificationOriginLabel = 'قرار سابق غير مصنّف المصدر'
+
+export function verificationOrigin(value) {
+  if (value === undefined || value === null) return null
+  if (!verificationOrigins.includes(value)) throw new TypeError('Unsupported verification origin')
+  return value
+}
+
+export function verificationOriginLabel(origin) {
+  return origin === null ? legacyVerificationOriginLabel : verificationOriginLabels[origin]
+}
 
 export class VerificationError extends Error {
   constructor(code, fields = {}) { super(code); this.name = 'VerificationError'; this.code = code; this.fields = fields }
@@ -49,7 +64,8 @@ export function adaptVerification(dto, villageId) {
   if (dto.entityType !== 'VILLAGE' || (villageId !== undefined && entityId !== villageId) || !verificationDecisions.includes(dto.decision)) throw new TypeError('Unsupported or mismatched verification record')
   if (dto.reviewerUserId != null) toRouteId(dto.reviewerUserId)
   return Object.freeze({ id, backendId: dto.id, entityType: dto.entityType, entityId, reviewerUserId: dto.reviewerUserId ?? null,
-    decision: dto.decision, reason: nullableText(dto.reason), reviewedAt: reviewedTimestamp(dto.reviewedAt) })
+    decision: dto.decision, reason: nullableText(dto.reason), reviewedAt: reviewedTimestamp(dto.reviewedAt),
+    origin: verificationOrigin(dto.origin) })
 }
 
 export function adaptVerificationHistory(dto, villageId) {

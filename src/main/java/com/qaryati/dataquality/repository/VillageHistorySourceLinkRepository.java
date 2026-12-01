@@ -11,9 +11,15 @@ public class VillageHistorySourceLinkRepository {
     public VillageHistorySourceLinkRepository(EntityManager entityManager) { this.entityManager = entityManager; }
 
     public boolean historyExists(Long historyId, boolean lock) {
-        return !entityManager.createNativeQuery("SELECT id FROM public.village_histories WHERE id = :id"
-                + (lock ? " FOR UPDATE" : ""))
-                .setParameter("id", historyId).getResultList().isEmpty();
+        // All integration writes acquire the same row lock as Heritage CRUD/verification.
+        // Recheck persisted status under that lock; caller-side snapshots alone are insufficient.
+        List<?> rows = entityManager.createNativeQuery(lock
+                ? "SELECT verification_status FROM public.village_histories WHERE id = :id FOR UPDATE"
+                : "SELECT id FROM public.village_histories WHERE id = :id")
+                .setParameter("id", historyId).getResultList();
+        if (lock && !rows.isEmpty() && !"DRAFT".equals(rows.getFirst()))
+            throw new IllegalStateException("Source associations may only be changed on DRAFT records");
+        return !rows.isEmpty();
     }
 
     public List<Long> sourceIds(Long historyId) {

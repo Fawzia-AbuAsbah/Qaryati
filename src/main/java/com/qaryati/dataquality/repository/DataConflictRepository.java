@@ -23,6 +23,12 @@ public interface DataConflictRepository
             Long entityId
     );
 
+    boolean existsByEntityTypeAndEntityIdAndStatusIn(
+            String entityType,
+            Long entityId,
+            java.util.Collection<DataConflictStatus> statuses
+    );
+
     List<DataConflict> findByStatusOrderByCreatedAtDesc(
             DataConflictStatus status
     );

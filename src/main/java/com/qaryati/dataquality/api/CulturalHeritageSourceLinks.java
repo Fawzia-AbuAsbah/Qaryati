@@ -3,7 +3,9 @@ import java.util.*;
 /** Public source associations. REQUIRED writes join the caller transaction and lock the cultural heritage record.
  * Invalid IDs/collections: IllegalArgumentException; missing cultural heritage/source: NoSuchElementException.
  * Source existence does not establish credibility. Reads include empty legacy associations.
- * Heritage owns authorization and DRAFT checks. IDs must be positive; writes require at least one
+ * Heritage owns authorization and domain auditing. Writes additionally recheck persisted DRAFT
+ * status under the cultural heritage row lock; non-draft writes fail with IllegalStateException.
+ * No standalone HTTP source-write route exists. IDs must be positive; writes require at least one
  * existing source and normalize IDs into sorted distinct immutable lists. Read lists and maps are
  * immutable. Batch reads use one LEFT JOIN query, include uncited existing parents, and reject
  * missing parents; an empty batch performs no SQL. Initial linking rejects existing associations

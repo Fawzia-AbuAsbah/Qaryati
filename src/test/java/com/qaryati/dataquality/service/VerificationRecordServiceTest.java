@@ -4,6 +4,7 @@ import com.qaryati.dataquality.dto.CreateVerificationRequest;
 import com.qaryati.dataquality.dto.VerificationRecordResponse;
 import com.qaryati.dataquality.entity.VerificationRecord;
 import com.qaryati.dataquality.enums.VerificationDecision;
+import com.qaryati.dataquality.enums.VerificationOrigin;
 import com.qaryati.dataquality.repository.VerificationRecordRepository;
 import com.qaryati.dataquality.repository.VillageExistsRepository;
 import com.qaryati.security.api.UserLookup;
@@ -47,18 +48,18 @@ class VerificationRecordServiceTest {
     @ValueSource(strings = {"VILLAGE", " VILLAGE ", "\tVILLAGE\n"})
     void retrievesNormalizedTargetAndPreservesResponseFieldsAndRepositoryOrder(String entityType) {
         var reviewedAt = OffsetDateTime.parse("2026-11-08T10:00:00Z");
-        var latest = new VerificationRecord("VILLAGE", 7L, 42L, VerificationDecision.VERIFIED, "Reviewed reason");
+        var latest = new VerificationRecord("VILLAGE", 7L, 42L, VerificationDecision.VERIFIED, "Reviewed reason", VerificationOrigin.MANUAL);
         ReflectionTestUtils.setField(latest, "id", 9L);
         ReflectionTestUtils.setField(latest, "reviewedAt", reviewedAt);
-        var older = new VerificationRecord("VILLAGE", 7L, 43L, VerificationDecision.NEEDS_REVISION, null);
+        var older = new VerificationRecord("VILLAGE", 7L, 43L, VerificationDecision.NEEDS_REVISION, null, VerificationOrigin.MANUAL);
         ReflectionTestUtils.setField(older, "id", 8L);
         ReflectionTestUtils.setField(older, "reviewedAt", reviewedAt.minusDays(1));
         when(repository.findByEntityTypeAndEntityIdOrderByReviewedAtDesc("VILLAGE", 7L))
                 .thenReturn(List.of(latest, older));
 
         assertEquals(List.of(
-                new VerificationRecordResponse(9L, "VILLAGE", 7L, 42L, VerificationDecision.VERIFIED, "Reviewed reason", reviewedAt),
-                new VerificationRecordResponse(8L, "VILLAGE", 7L, 43L, VerificationDecision.NEEDS_REVISION, null, reviewedAt.minusDays(1))),
+                new VerificationRecordResponse(9L, "VILLAGE", 7L, 42L, VerificationDecision.VERIFIED, "Reviewed reason", reviewedAt, VerificationOrigin.MANUAL),
+                new VerificationRecordResponse(8L, "VILLAGE", 7L, 43L, VerificationDecision.NEEDS_REVISION, null, reviewedAt.minusDays(1), VerificationOrigin.MANUAL)),
                 service.getVerifications(entityType, 7L));
         verify(repository).findByEntityTypeAndEntityIdOrderByReviewedAtDesc("VILLAGE", 7L);
         verifyNoMoreInteractions(repository);
@@ -114,8 +115,10 @@ class VerificationRecordServiceTest {
         assertEquals("VILLAGE", response.entityType());
         assertEquals(decision, response.decision());
         assertEquals("Reason", response.reason());
+        assertEquals(VerificationOrigin.MANUAL, response.origin());
         verify(audit).record("VERIFICATION_RECORD", 9L, action, null,
-                Map.of("entityType", "VILLAGE", "entityId", 7L, "reviewerId", 42L, "decision", decision.name()),
+                Map.of("entityType", "VILLAGE", "entityId", 7L, "reviewerId", 42L, "decision", decision.name(),
+                        "origin", "MANUAL"),
                 "Verification decision recorded");
     }
 

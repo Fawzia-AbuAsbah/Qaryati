@@ -10,7 +10,7 @@ import java.util.Objects;
 @Entity
 @Table(name = "heritage_sites", schema = "public")
 @ValidCoordinatePair
-public class HeritageSite implements CoordinateFields {
+public class HeritageSite implements CoordinateFields, VerifiableHeritage {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @NotNull @Column(name = "village_id", nullable = false, updatable = false)
@@ -34,6 +34,19 @@ public class HeritageSite implements CoordinateFields {
     private VerificationStatus verificationStatus = VerificationStatus.DRAFT;
 
     protected HeritageSite() {}
+
+    @Override
+    public void verifyDraft() {
+        requireDraftMutation();
+        verificationStatus = VerificationStatus.VERIFIED;
+    }
+
+    @Override
+    public void reopenForRevision() {
+        if (verificationStatus == null || verificationStatus == VerificationStatus.DRAFT)
+            throw new IllegalStateException("Only non-draft sites may be reopened");
+        verificationStatus = VerificationStatus.DRAFT;
+    }
 
     public static HeritageSite draft(HeritageSiteRequest request) {
         if (request == null) throw new IllegalArgumentException("Site request is required");

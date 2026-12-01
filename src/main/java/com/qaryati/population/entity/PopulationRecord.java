@@ -48,6 +48,18 @@ public class PopulationRecord {
             throw new DuplicateResourceException("Only DRAFT population records may be updated or deleted");
         }
     }
+    /** Canonical approval; the owning service performs token, parent, source and readiness checks first. */
+    public void verifyDraft() {
+        if (verificationStatus != VerificationStatus.DRAFT)
+            throw new IllegalStateException("Only DRAFT population records may be verified");
+        verificationStatus = VerificationStatus.VERIFIED;
+    }
+    /** Withdrawal for revision; intentionally independent of parent eligibility and source state. */
+    public void reopenForRevision() {
+        if (verificationStatus == null || verificationStatus == VerificationStatus.DRAFT)
+            throw new IllegalStateException("Only non-DRAFT population records may be reopened");
+        verificationStatus = VerificationStatus.DRAFT;
+    }
 
     public void replaceObservation(Long villageId, Integer referenceYear, LocalDate referenceDate,
                                    Integer populationCount, Methodology methodology, Long sourceId, String notes) {

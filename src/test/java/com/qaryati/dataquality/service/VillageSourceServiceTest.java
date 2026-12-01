@@ -24,6 +24,9 @@ import static org.mockito.Mockito.*;
 
 class VillageSourceServiceTest {
 
+    private static final Optional<VillageExistsRepository.LockedVillage> DRAFT =
+            Optional.of(new VillageExistsRepository.LockedVillage("DRAFT", false));
+
     private VillageSourceRepository villageSourceRepository;
     private SourceRepository sourceRepository;
     private VillageExistsRepository villageExistsRepository;
@@ -154,8 +157,8 @@ class VillageSourceServiceTest {
     @Test
     void shouldLinkSourceToVillageSuccessfully() {
 
-        when(villageExistsRepository.existsById(1L))
-                .thenReturn(true);
+        when(villageExistsRepository.lockForUpdate(1L))
+                .thenReturn(DRAFT);
 
         when(sourceRepository.existsById(5L))
                 .thenReturn(true);
@@ -194,8 +197,8 @@ class VillageSourceServiceTest {
     @Test
     void shouldRejectMissingVillage() {
 
-        when(villageExistsRepository.existsById(999L))
-                .thenReturn(false);
+        when(villageExistsRepository.lockForUpdate(999L))
+                .thenReturn(Optional.empty());
 
         assertThrows(
                 NoSuchElementException.class,
@@ -211,8 +214,8 @@ class VillageSourceServiceTest {
     @Test
     void shouldRejectMissingSource() {
 
-        when(villageExistsRepository.existsById(1L))
-                .thenReturn(true);
+        when(villageExistsRepository.lockForUpdate(1L))
+                .thenReturn(DRAFT);
 
         when(sourceRepository.existsById(999L))
                 .thenReturn(false);
@@ -231,8 +234,8 @@ class VillageSourceServiceTest {
     @Test
     void shouldRejectDuplicateLink() {
 
-        when(villageExistsRepository.existsById(1L))
-                .thenReturn(true);
+        when(villageExistsRepository.lockForUpdate(1L))
+                .thenReturn(DRAFT);
 
         when(sourceRepository.existsById(5L))
                 .thenReturn(true);
@@ -254,7 +257,7 @@ class VillageSourceServiceTest {
 
     @Test
     void rejectsDuplicateWhenAdvisoryPrecheckMissesCompetingInsert() {
-        when(villageExistsRepository.existsById(1L)).thenReturn(true);
+        when(villageExistsRepository.lockForUpdate(1L)).thenReturn(DRAFT);
         when(sourceRepository.existsById(5L)).thenReturn(true);
         when(villageSourceRepository.insertIfAbsent(1L, 5L, "Competing note")).thenReturn(0);
 
@@ -268,7 +271,7 @@ class VillageSourceServiceTest {
 
     @Test
     void unrelatedIntegrityFailurePropagatesWithoutAuditOrDuplicateTranslation() {
-        when(villageExistsRepository.existsById(1L)).thenReturn(true);
+        when(villageExistsRepository.lockForUpdate(1L)).thenReturn(DRAFT);
         when(sourceRepository.existsById(5L)).thenReturn(true);
         var failure = new org.springframework.dao.DataIntegrityViolationException("simulated FK failure");
         when(villageSourceRepository.insertIfAbsent(1L, 5L, null)).thenThrow(failure);
@@ -280,7 +283,7 @@ class VillageSourceServiceTest {
 
     @Test
     void concurrentCallsWithStalePrechecksKeepOnlyWinningNoteAndAudit() throws Exception {
-        when(villageExistsRepository.existsById(1L)).thenReturn(true);
+        when(villageExistsRepository.lockForUpdate(1L)).thenReturn(DRAFT);
         when(sourceRepository.existsById(5L)).thenReturn(true);
         var bothPrechecks = new CyclicBarrier(2);
         when(villageSourceRepository.existsById(new VillageSourceId(1L, 5L))).thenAnswer(call -> {

@@ -7,6 +7,18 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Internal persistence only. Service enforces authorization and visibility. */
 public interface HistoricalEventRepository extends JpaRepository<HistoricalEvent, Long> {
+    @org.springframework.data.jpa.repository.Query(value = """
+            select new com.qaryati.heritage.dto.PublicHistoricalEventResponse(
+                e.title, e.description, e.eventDate, e.yearFrom, e.yearTo, e.datePrecision)
+            from HistoricalEvent e where e.villageId = :villageId
+            and e.verificationStatus = com.qaryati.heritage.entity.VerificationStatus.VERIFIED
+            """, countQuery = """
+            select count(e) from HistoricalEvent e where e.villageId = :villageId
+            and e.verificationStatus = com.qaryati.heritage.entity.VerificationStatus.VERIFIED
+            """)
+    Page<com.qaryati.heritage.dto.PublicHistoricalEventResponse> findPublicEventsByVillageId(
+            @org.springframework.data.repository.query.Param("villageId") Long villageId, Pageable pageable);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select e from HistoricalEvent e where e.id = :id")
     Optional<HistoricalEvent> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);

@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer, createLogger, preview } from 'vite'
 import viteConfig from '../../vite.config.js'
-import { apiProxyContext, createApiProxy, createApiProxyLogger, defaultApiProxyTarget, resolveApiProxyTarget } from '../../config/apiProxy.js'
+import { apiProxyContext, createApiProxy, createApiProxyLogger, defaultApiProxyTarget, resolveApiProxyTarget, stripAnsi } from '../../config/apiProxy.js'
 import { createApiClient } from './apiClient.js'
 
 const projectDirectory = fileURLToPath(new URL('../../', import.meta.url))
@@ -82,6 +82,57 @@ test('proxy connection logs discard query values, tokens, bodies and upstream st
   assert.equal(JSON.stringify(calls).includes('synthetic-body'), false)
   assert.equal(JSON.stringify(calls).includes(syntheticToken), false)
   assert.deepEqual(calls[2], ['ordinary build error', { timestamp: false }])
+})
+
+// Synthetic ANSI helpers in the exact SGR form Vite's picocolors emits when colour is on.
+const sgr = (open, close) => text => `\u001b[${open}m${text}\u001b[${close}m`
+const red = sgr(31, 39), bold = sgr(1, 22), underline = sgr(4, 24)
+const sensitiveUrl = '/api/v1/sources?search=synthetic-private-query&access_token=synthetic-query-token'
+const syntheticStack = () => new Error('synthetic-upstream-detail http://synthetic-user:synthetic-pass@127.0.0.1:9/x').stack
+const redactedProxyMessage = 'API proxy connection failed. Check DEV_API_PROXY_TARGET and whether the backend is available.'
+const leaked = calls => ['synthetic-private-query', 'synthetic-query-token', 'synthetic-upstream-detail', 'synthetic-user', 'synthetic-pass',
+  syntheticToken, 'access_token', '/api/v1/sources'].filter(value => JSON.stringify(calls).includes(value))
+
+test('stripAnsi removes CSI, 8-bit CSI, OSC and two-character escapes without touching plain text', () => {
+  assert.equal(stripAnsi(red('http proxy error: /x')), 'http proxy error: /x')
+  assert.equal(stripAnsi(bold(red(underline('ws proxy error:')))), 'ws proxy error:')
+  assert.equal(stripAnsi('\u001b[38;2;255;0;0mhttp\u001b[0m proxy error:'), 'http proxy error:')
+  assert.equal(stripAnsi('\u009b31mhttp proxy error:\u009b39m'), 'http proxy error:')
+  assert.equal(stripAnsi('\u001b]8;;https://synthetic.invalid\u0007link\u001b]8;;\u0007'), 'link')
+  assert.equal(stripAnsi('\u001b]0;title\u001b\\text'), 'text')
+  assert.equal(stripAnsi('\u001bcreset'), 'reset')
+  assert.equal(stripAnsi('\u001b7\u001b[1mhttp\u001b8 proxy error:'), 'http proxy error:')
+  const plain = 'بتير — ordinary text with [brackets] and m31 digits'
+  assert.equal(stripAnsi(plain), plain)
+})
+
+for (const [label, kind] of [['http proxy error:', 'HTTP'], ['ws proxy error:', 'WebSocket'], ['ws proxy socket error:', 'WebSocket socket'], ['ws proxy bypass error:', 'WebSocket bypass']]) {
+  test(`${kind} proxy errors are redacted with and without ANSI colour formatting`, () => {
+    const suffix = label.startsWith('http') ? ` ${sensitiveUrl}` : ''
+    const variants = {
+      plain: `${label}${suffix}\n${syntheticStack()}`,
+      coloured: `${red(`${label}${suffix}`)}\n${syntheticStack()}`,
+      nested: `${bold(red(underline(`${label}${suffix}`)))}\n${syntheticStack()}`,
+      fragmented: `${red(label.slice(0, 3))}${bold(label.slice(3))}${red(suffix)}\n${red(syntheticStack())}`,
+      prefixed: `\u001b[2m12:00:00\u001b[22m ${red(`${label}${suffix}`)}\n${syntheticStack()}`,
+    }
+    for (const [variant, message] of Object.entries(variants)) {
+      const calls = [], logger = createApiProxyLogger({ error: (...args) => calls.push(args) })
+      logger.error(message, { timestamp: true, error: new Error(`${syntheticToken} synthetic-upstream-detail`) })
+      assert.deepEqual(calls, [[redactedProxyMessage, { timestamp: true }]], `${kind} ${variant}`)
+      assert.deepEqual(leaked(calls), [], `${kind} ${variant} leaked sensitive values`)
+    }
+  })
+}
+
+test('unrelated plain and coloured logger messages and options pass through unchanged', () => {
+  const calls = [], logger = createApiProxyLogger({ error: (...args) => calls.push(args) })
+  const options = { timestamp: false, error: new Error('synthetic-build-detail') }
+  const messages = ['ordinary build error', red('ordinary build error'), bold(red('Transform failed: synthetic-file.jsx')),
+    'proxy error without a protocol label', red('httpproxy error: not a Vite proxy label'), '']
+  for (const message of messages) logger.error(message, options)
+  logger.error(undefined)
+  assert.deepEqual(calls, [...messages.map(message => [message, options]), [undefined, undefined]])
 })
 
 function send(origin, path, { method = 'GET', headers = {}, body } = {}) {
@@ -180,6 +231,10 @@ for (const kind of ['development', 'preview']) {
     const target = `http://127.0.0.1:${upstreamPort}`, config = configFor(target)
     const capture = (...args) => logs.push(args)
     config.customLogger = createApiProxyLogger(createLogger('info', { console: { log: capture, warn: capture, error: capture }, allowClearScreen: false }))
+    // Record what Vite itself hands to the logger, so each run reports whether its
+    // proxy-error label actually carried ANSI colour codes in this environment.
+    const incoming = [], sanitizedError = config.customLogger.error
+    config.customLogger.error = (message, options) => { incoming.push(message); sanitizedError(message, options) }
     if (kind === 'development') {
       vite = await createServer({ ...config, configFile: false, cacheDir: join(projectDirectory, 'node_modules/.vite-proxy-fixtures'),
         server: { ...config.server, port: 0, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } })
@@ -254,8 +309,13 @@ for (const kind of ['development', 'preview']) {
         method: 'POST', headers: { Authorization: `Bearer ${syntheticToken}` }, body: { note: 'synthetic-private-body' },
       })
       assert.equal(response.status, 502)
+      const raw = incoming.filter(message => typeof message === 'string' && stripAnsi(message).includes('http proxy error:'))
+      assert.ok(raw.length > 0, 'Vite reported the proxy connection error')
+      assert.ok(raw.every(message => message.includes('synthetic-private-query')), 'fixture exercises a sensitive Vite message')
+      t.diagnostic(`${kind} Vite proxy-error label ANSI-coloured: ${raw.some(message => message.includes('\u001b['))}`)
       assert.ok(logs.some(args => String(args[0]).includes('API proxy connection failed.')))
-      for (const value of [syntheticToken, 'synthetic-private-query', 'synthetic-private-body']) assert.equal(JSON.stringify(logs).includes(value), false)
+      for (const value of [syntheticToken, 'synthetic-private-query', 'synthetic-private-body', '/api/v1/public/villages', 'ECONNREFUSED'])
+        assert.equal(JSON.stringify(logs).includes(value), false, `log leaked ${value}`)
     })
   })
 }

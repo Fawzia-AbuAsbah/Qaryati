@@ -46,6 +46,10 @@ public class SecurityConfig {
                                 "/api/v1/public/villages",
                                 "/api/v1/public/villages/{id}",
                                 "/api/v1/public/villages/{villageId}/population-records",
+                                "/api/v1/public/villages/{villageId}/historical-overview",
+                                "/api/v1/public/villages/{villageId}/historical-events",
+                                "/api/v1/public/villages/{villageId}/heritage-sites",
+                                "/api/v1/public/villages/{villageId}/cultural-heritage",
                                 "/api/v1/public/governorates",
                                 "/api/v1/public/local-authorities"
                         ).permitAll()
