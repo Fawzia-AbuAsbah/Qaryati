@@ -80,7 +80,7 @@ public final class DemoIntegrationDatabaseGuard
         require("false".equals(environment.getProperty("spring.main.allow-bean-definition-overriding")), Rejection.CONFIGURATION);
     }
 
-    private static void rejectExternalDatabaseRouting(ConfigurableEnvironment environment) {
+    static void rejectExternalDatabaseRouting(ConfigurableEnvironment environment) {
         for (PropertySource<?> source : environment.getPropertySources()) {
             if (isInfrastructureSource(source) || isPackagedApplicationSource(source)) continue;
             if (!(source instanceof EnumerablePropertySource<?> enumerable)) {

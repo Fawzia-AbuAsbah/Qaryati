@@ -94,7 +94,7 @@ target or weakening that guard.
 ## B03 · Administrative rollback and event source linkage
 
 The new `AdministrativeAuditAndEventLinksIntegrationTest` is excluded by
-default and requires `demo-integration` and its early guard. The test uses
+default and requires `a04-verification` and its early guard. The test uses
 the real service, persistence and audit layers with a Mock web environment
 and a mocked Geoapify transport. Its four rollback cases flush a create,
 trigger the real audit missing-actor rejection, and check database state
@@ -102,16 +102,18 @@ after rollback. The batch test inserts fixture links in reverse order and
 checks ascending source IDs, an event with no sources, and an empty request.
 Fixture writes are limited to rollback transactions with synthetic markers.
 
-The guard accepts only `127.0.0.1:5432/qaryati_e2e_demo_20261130` as
-`qaryati_e2e_demo_runner`. Provision that exact target under separate
-approval if absent. If present or ownership is uncertain, stop and review
-provisioning. Verify exclusive use and non-superuser status. After separate
-migration approval, prepare V1–V3 and grant only the DML, sequence and history
-read permissions required by the test profile. Use `DEMO_DB_PASSWORD` and
-`JWT_SECRET` through private process configuration.
+The guard accepts only `127.0.0.1:5432/qaryati_a04_verify_20261201` as its
+dedicated non-superuser owner `qaryati_a04_verify_runner`. An authorized
+PostgreSQL maintenance connection is needed to confirm both names are unused
+and provision them. Stop if the database or role already exists. Confirm
+exclusive use independently. After applying V1–V3 under the approved
+configuration, supply `A04_VERIFY_DB_PASSWORD` and `JWT_SECRET` through
+private process configuration. The guard verifies the database identity on
+every JDBC connection and checks migration history before loading the test
+context. The profile disables Flyway and uses Hibernate validation.
 
 With the approved target checked and overrides cleared, set
-`QARYATI_DEMO_INTEGRATION_TESTS=verified-disposable-demo-db` for this execution
+`QARYATI_A04_VERIFICATION_TESTS=verified-disposable-a04-target` for this execution
 only. Run the following from the repository root, replacing the executable
 with the verified local Maven 3.9.11 path:
 

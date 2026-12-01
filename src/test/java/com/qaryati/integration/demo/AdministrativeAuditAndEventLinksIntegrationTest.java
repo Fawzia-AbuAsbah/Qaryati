@@ -34,8 +34,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
-@ActiveProfiles("demo-integration")
-@ContextConfiguration(initializers = DemoIntegrationDatabaseGuard.class)
+@ActiveProfiles("a04-verification")
+@ContextConfiguration(initializers = A04VerificationDatabaseGuard.class)
 class AdministrativeAuditAndEventLinksIntegrationTest {
 
     enum Resource { GOVERNORATE, LOCAL_AUTHORITY, VILLAGE_NAME, VILLAGE_RELATION }
