@@ -1,10 +1,9 @@
 # Guarded Village read and write workloads
 
-**Implemented, not executed. No performance environment or load run is approved.**
+The isolated experiment is recorded in the [performance report](../../docs/performance/VILLAGE_K6_REPORT.md).
 
 The read script performs only authenticated Village GETs. It never logs in, creates
 fixtures, changes data, starts services, runs migrations or cleans up records.
-No measured results are supplied here.
 
 ## Isolation is an operator responsibility
 
@@ -23,11 +22,7 @@ cannot establish whether that declaration matches the backend. Obtain separate
 execution approval after independent verification; setting environment variables
 does not itself authorize a run.
 
-The checked-in Docker Compose stack has persistent storage and startup Flyway
-migrations. It is **not an approved performance environment**. Do not launch or
-reuse it as part of this script. A separately approved deployment must have its
-own database/storage and nonconflicting ports. No application configuration or
-database safety guards are changed by this deliverable.
+Use the standalone [performance Compose file](../../compose.performance.yaml) only for an independently verified, approved target. The normal and demo stacks are outside the performance scope.
 
 ## Source-confirmed API contract
 
@@ -186,12 +181,11 @@ may be interrupted when k6 aborts or the grace period ends.
 
 ## Future approved execution and reproducibility
 
-**Do not run k6 now.** Before any future execution:
+Before another approved execution:
 
 1. Obtain separate approval and record independent deployment/database verification,
    exclusive ownership, synthetic dataset, dedicated account role and token expiry.
-2. Verify the installed k6 version/API compatibility. No k6 binary, JavaScript
-   execution, syntax checker or load target has been invoked for this change.
+2. Verify the installed k6 version/API compatibility.
    The script uses `k6/execution` (`test.options`, `test.abort`,
    `scenario.iterationInTest`), base64url decoding, custom metrics and HTTP
    `expectedStatuses`. Unsupported options metadata fails before target traffic;
@@ -213,28 +207,11 @@ may be interrupted when k6 aborts or the grace period ends.
    invented aggregate subtraction. Artifact files must be reviewed before sharing.
 6. Later repeat the same fixed dataset/profile/resources/warm-up for baseline and
    optimization commits. Collect runtime evidence to identify a bottleneck before
-   changing code/indexes, and repeat runs to report variation. No bottleneck has
-   been measured by this deliverable.
+   changing code/indexes, and repeat runs to report variation.
 
-## Results template
+## Results
 
-**NOT MEASURED: no k6, application or database execution has been authorized.**
-
-| Profile / endpoint | Baseline commit | Requests | Avg ms | p95 ms | Business req/s | HTTP error % | Failed-check % |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Read / listing | NOT MEASURED | | | | | | |
-| Read / search | NOT MEASURED | | | | | | |
-| Read / detail | NOT MEASURED | | | | | | |
-
-| Profile / endpoint | Optimization commit | Requests | Avg ms | p95 ms | Business req/s | HTTP error % | Failed-check % |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Read / listing | NOT MEASURED | | | | | | |
-| Read / search | NOT MEASURED | | | | | | |
-| Read / detail | NOT MEASURED | | | | | | |
-
-Measured bottleneck: **NOT MEASURED**. Optimization/change: **NOT IMPLEMENTED**.
-Runtime/query evidence, repeat-run variation and before/after interpretation:
-**OUTSTANDING**.
+See the [measured report](../../docs/performance/VILLAGE_K6_REPORT.md). Run the local reducer with `node performance/k6/summarize.mjs <run-directory>` for the 60-second read and 30-second write experiment.
 
 ## Authenticated write workload
 
@@ -278,15 +255,4 @@ disposable target before retrying or disposing of the environment.
 
 ### Write performance results
 
-No run has been executed.
-
-| Version | Operation | Attempts | Avg ms | p95 ms | Requests/s | HTTP error % | Contract failure % |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline | POST village | | | | | | |
-| Baseline | PUT village | | | | | | |
-| After | POST village | | | | | | |
-| After | PUT village | | | | | | |
-
-Record the commit, run ID, dataset, environment, cache state and repeated-run
-variation. Separate setup traffic from measured traffic. Attach evidence for
-the bottleneck, likely cause, selected optimization and before/after effect.
+See the measured report for authenticated write results.

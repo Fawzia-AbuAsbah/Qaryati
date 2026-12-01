@@ -67,7 +67,8 @@ function runtimePolicy() {
   const scenario = config?.scenarios?.villages_write;
   if (!scenario || Object.keys(config.scenarios).length !== 1 || scenario.executor !== 'constant-vus'
       || scenario.vus !== 1 || scenario.duration !== '30s' || scenario.gracefulStop !== '5s'
-      || ![undefined, '0s'].includes(scenario.startTime) || ![undefined, 'default'].includes(scenario.exec)
+      || ![undefined, null, '0s'].includes(scenario.startTime)
+      || ![undefined, null, 'default'].includes(scenario.exec)
       || Object.keys(scenario.env ?? {}).length || config.httpDebug || config.insecureSkipTLSVerify
       || config.throw || config.discardResponseBodies
       || __ENV.K6_HTTP_DEBUG && !['false', '0'].includes(__ENV.K6_HTTP_DEBUG)) {

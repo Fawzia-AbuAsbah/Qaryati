@@ -187,8 +187,8 @@ function runtimePolicy() {
   if (scenario.executor !== 'constant-vus' || scenario.vus !== config.vus
       || milliseconds(scenario.duration) !== config.seconds * 1000
       || milliseconds(scenario.gracefulStop) !== GRACE_SECONDS * 1000
-      || (scenario.startTime !== undefined && milliseconds(scenario.startTime) !== 0)
-      || (scenario.exec !== undefined && scenario.exec !== 'default')
+      || (scenario.startTime != null && milliseconds(scenario.startTime) !== 0)
+      || (scenario.exec != null && scenario.exec !== 'default')
       || (scenario.env && Object.keys(scenario.env).length !== 0)
       || resolved.insecureSkipTLSVerify === true || resolved.throw === true
       || resolved.discardResponseBodies === true || resolved.httpDebug) {

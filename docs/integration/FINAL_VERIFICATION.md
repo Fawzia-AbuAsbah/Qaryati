@@ -134,6 +134,10 @@ Fetch transport and verifies JSON and security header consumption.
 
 ## Performance experiment
 
+The authorized isolated before/after execution is recorded in the
+[Village k6 report](../performance/VILLAGE_K6_REPORT.md). The procedure below
+describes repeat runs. Use a new approved target for an independent reproduction.
+
 Use the guarded scripts and complete variable list in
 [performance/k6/README.md](../../performance/k6/README.md). After separate
 approval, provision exclusively reserved synthetic databases named
@@ -214,11 +218,11 @@ redacted results and report both scenarios even if one does not improve.
 | 3–4 | Boundaries, alternatives, DTO mapping/validation/errors, transactions/indexes, cache, logging/tracing, environment, testing/mocks and security configuration | ADRs, architecture document, test guards, API error record, V1 indexes. Verify multi-module error consistency, log redaction/correlation or document its actual limits, and measure indexing decisions. |
 | 4 | Feature branches, reviewed PRs, focused commits, member traceability and clean secrets, cohesive code and controlled dependency direction | A02 verified module dependency rules; architecture docs and Git history provide evidence. Review actual PR descriptions, merge history and member participation before submission. |
 | 5 | REST conventions, structured errors, validation and Apidog | OpenAPI artifact, current response contract and published link supplied by the team. Compare endpoint inventory, schemas, JWT, role/error examples and statuses against the published revision. |
-| 5 | Mandatory k6 read/write workloads, metrics, bottleneck and measured improvement | Both scripts are prepared. Real measurements, evidence-based optimization and comparison remain mandatory. |
-| 5–6 | Overview, architecture diagram, ERD, API/security/provider discussion, deployment instructions, performance report, three ADRs | README, ARCHITECTURE, ERD, API docs and three ADRs. Add real deployment/verification evidence and measured report. |
+| 5 | Mandatory k6 read/write workloads, metrics, bottleneck and measured improvement | The isolated run measured both scripts before and after V4. See the performance report for results and limitations. |
+| 5–6 | Overview, architecture diagram, ERD, API/security/provider discussion, deployment instructions, performance report, three ADRs | README, ARCHITECTURE, ERD, API docs, three ADRs and the measured performance report. |
 
-**Priority 0, mandatory and unverified:** complete Apidog parity check; measured
-k6 baseline, optimization and comparison; provider/cache evidence using
+**Priority 0, mandatory and unverified:** complete Apidog parity check;
+provider/cache evidence using
 controlled transport; remaining live role and domain scenarios, including
 VIEWER and resolving a conflicting claim.
 
@@ -235,7 +239,7 @@ for both k6 scripts.
 
 **Documentation-only:** attach Git/PR participation evidence, consolidate
 redacted test/demo results and effective environment/security decisions in the
-submission, and add the performance report after actual measurement.
+submission, and attach the measured report.
 
 **Optional under the PDF:** React UI itself and sourced elevation/land area when
 available. React is still a project delivery gate for this batch. Verify it
