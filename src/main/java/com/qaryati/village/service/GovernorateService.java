@@ -1,6 +1,8 @@
 
 package com.qaryati.village.service;
 
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
 import com.qaryati.common.exception.DuplicateResourceException;
 import com.qaryati.common.exception.ResourceNotFoundException;
 import com.qaryati.village.dto.GovernorateRequest;
@@ -19,12 +21,14 @@ public class GovernorateService {
 
     private final GovernorateRepository repository;
     private final GovernorateMapper mapper;
+    private final AuditWriter audits;
 
     public GovernorateService(
             GovernorateRepository repository,
-            GovernorateMapper mapper) {
+            GovernorateMapper mapper, AuditWriter audits) {
         this.repository = repository;
         this.mapper = mapper;
+        this.audits = audits;
     }
 
     @Transactional
@@ -33,14 +37,16 @@ public class GovernorateService {
 
         Governorate governorate = mapper.toEntity(request);
 
+        Governorate saved;
         try {
-            Governorate saved = repository.saveAndFlush(governorate);
-            return mapper.toResponse(saved);
+            saved = repository.saveAndFlush(governorate);
         } catch (DataIntegrityViolationException ex) {
             throw new DuplicateResourceException(
                     "Governorate violates a database constraint"
             );
         }
+        audits.record("GOVERNORATE", saved.getId(), AuditAction.CREATE, null, null);
+        return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -67,14 +73,16 @@ public class GovernorateService {
         governorate.setNameEn(request.nameEn());
         governorate.setCode(request.code());
 
+        Governorate saved;
         try {
-            Governorate saved = repository.saveAndFlush(governorate);
-            return mapper.toResponse(saved);
+            saved = repository.saveAndFlush(governorate);
         } catch (DataIntegrityViolationException ex) {
             throw new DuplicateResourceException(
                     "Governorate violates a database constraint"
             );
         }
+        audits.record("GOVERNORATE", saved.getId(), AuditAction.UPDATE, null, null);
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -89,6 +97,7 @@ public class GovernorateService {
                     "Cannot delete a governorate referenced by other records"
             );
         }
+        audits.record("GOVERNORATE", id, AuditAction.DELETE, null, null);
     }
 
     private Governorate findGovernorate(Long id) {

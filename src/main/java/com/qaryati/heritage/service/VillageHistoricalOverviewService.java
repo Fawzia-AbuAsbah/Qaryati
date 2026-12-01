@@ -55,7 +55,7 @@ public class VillageHistoricalOverviewService {
 
     public VillageHistoricalOverviewPage getAll(int page, int size, Long villageId) {
         boolean privileged = authorize(false);
-        if (page < 0 || size < 1 || size > 100) throw error(HttpStatus.BAD_REQUEST, "Invalid pagination");
+        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) throw error(HttpStatus.BAD_REQUEST, "Invalid pagination");
         if (villageId != null) validId(villageId);
         var result = repository.findVisiblePage(villageId, privileged ? null : VerificationStatus.VERIFIED,
                 PageRequest.of(page, size, Sort.by("id").ascending()));

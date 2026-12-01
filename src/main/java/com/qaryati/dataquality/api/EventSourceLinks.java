@@ -2,6 +2,7 @@ package com.qaryati.dataquality.api;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Existing-source associations only. Heritage owns authorization, ownership and domain auditing.
@@ -15,6 +16,8 @@ import java.util.List;
  */
 public interface EventSourceLinks {
     List<Long> sourceIds(Long eventId);
+    /** Reads sources for a page of events, including empty source lists. */
+    Map<Long, List<Long>> sourceIdsByEventIds(Collection<Long> eventIds);
     /** Fails with IllegalStateException when the event already has links. */
     void linkNewEvent(Long eventId, Collection<Long> sourceIds);
     /** Complete replacement after the caller has authorized a DRAFT mutation. */

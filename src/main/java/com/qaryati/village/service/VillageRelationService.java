@@ -1,5 +1,7 @@
 package com.qaryati.village.service;
 
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
 import com.qaryati.common.exception.*;
 import com.qaryati.village.dto.*;
 import com.qaryati.village.entity.*;
@@ -17,11 +19,13 @@ public class VillageRelationService {
     private final VillageRepository villages;
     private final VillageRelationRepository relations;
     private final VillageRelationMapper mapper;
+    private final AuditWriter audits;
 
-    public VillageRelationService(VillageRepository villages, VillageRelationRepository relations, VillageRelationMapper mapper) {
+    public VillageRelationService(VillageRepository villages, VillageRelationRepository relations, VillageRelationMapper mapper, AuditWriter audits) {
         this.villages = villages;
         this.relations = relations;
         this.mapper = mapper;
+        this.audits = audits;
     }
 
     @Transactional(readOnly = true)
@@ -46,7 +50,9 @@ public class VillageRelationService {
         var entity = mapper.toEntity(request);
         entity.setVillage(village);
         entity.setRelatedVillage(target);
-        return save(entity);
+        var saved = save(entity);
+        audits.record("VILLAGE_RELATION", saved.id(), AuditAction.CREATE, null, null);
+        return saved;
     }
 
     @Transactional
@@ -59,7 +65,9 @@ public class VillageRelationService {
         unique(villageId, request, relationId);
         mapper.updateEntity(request, entity);
         entity.setRelatedVillage(target);
-        return save(entity);
+        var saved = save(entity);
+        audits.record("VILLAGE_RELATION", saved.id(), AuditAction.UPDATE, null, null);
+        return saved;
     }
 
     @Transactional
@@ -74,6 +82,7 @@ public class VillageRelationService {
         } catch (DataIntegrityViolationException ex) {
             throw integrityConflict();
         }
+        audits.record("VILLAGE_RELATION", relationId, AuditAction.DELETE, null, null);
     }
 
     private Village parent(Long id, boolean lock) {

@@ -45,11 +45,14 @@ public class HistoricalEventService {
 
     public HistoricalEventPage getAll(int page, int size, Long villageId) {
         boolean privileged = authorize(false);
-        if (page < 0 || size < 1 || size > 100) throw error(HttpStatus.BAD_REQUEST, "Invalid pagination");
+        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) throw error(HttpStatus.BAD_REQUEST, "Invalid pagination");
         if (villageId != null) validId(villageId);
         var result = repository.findVisiblePage(villageId, privileged ? null : VerificationStatus.VERIFIED,
                 PageRequest.of(page, size, Sort.by("id").ascending()));
-        return new HistoricalEventPage(result.stream().map(e -> response(e, sourceIds(e.getId()))).toList(),
+        var ids = result.stream().map(HistoricalEvent::getId).toList();
+        var associations = ids.isEmpty() ? Map.<Long, List<Long>>of() : links.sourceIdsByEventIds(ids);
+        if (!associations.keySet().containsAll(ids)) throw missing("Historical event or source");
+        return new HistoricalEventPage(result.stream().map(e -> response(e, associations.get(e.getId()))).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
 

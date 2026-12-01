@@ -108,6 +108,25 @@ dependencies. Database tests cover SQL behavior. See
 [citation repository](src/main/java/com/qaryati/dataquality/repository/VillageSourceRepository.java)
 and [village lock repository](src/main/java/com/qaryati/dataquality/repository/VillageExistsRepository.java).
 
+## Component overview
+
+```mermaid
+flowchart LR
+    Client["REST clients and optional React UI"] --> API["Spring MVC and Spring Security"]
+    API --> Domain["Domain modules and Data Quality"]
+    Domain --> PK["PostgreSQL schema managed by Flyway"]
+    API --> Geocoding["Geocoding provider adapter"]
+    Geocoding --> PK
+    Geocoding --> Geoapify["Geoapify"]
+```
+
+The domain modules share a deployment and call each other through named Java
+interfaces as needed. [ADR 0001](docs/adr/0001-modular-monolith.md) records the
+deployment and boundary decision. [ADR 0002](docs/adr/0002-postgresql-provenance-and-publication.md)
+records persistence and publication choices. [ADR 0003](docs/adr/0003-provider-isolation-and-cache.md)
+records external integration and cache choices. See the [ERD](docs/database/QARYATI_ERD.mmd)
+and [OpenAPI import guide](docs/api/README.md) for the storage and HTTP contracts.
+
 ## Module structure
 
 | Module | Implemented responsibility |
@@ -143,12 +162,34 @@ entity serialization and deliberately omit sensitive values and selected free
 text. Current typed coverage includes Village, Agricultural Product, Village
 Agriculture, Economic Activity and Community Facility mutations.
 
-Village archive is a soft archive: the row remains present, `archivedAt` is set,
+Village archive is a soft archive. The row remains present, `archivedAt` is set,
 and the audit writer records a `DELETE` action with an explicit archive reason.
-Verification decisions and conflict resolution intentionally record workflow data
-only; neither automatically changes a Village status or canonical Village field.
+Advisory verification and conflict resolution record workflow decisions.
+Canonical verification and reopening explicitly change record status and public
+eligibility.
 
 ## Persistence and migrations
+
+### DTOs, validation and transactions
+
+Controllers accept request DTOs and return response DTOs. Public projections
+expose only the fields approved for anonymous readers. Bean Validation handles
+input shape and cross-field checks. Services enforce authorization, lifecycle
+rules and reference validity, and PostgreSQL constraints protect persisted data
+under concurrent writes.
+
+Village names, geographic relations, governorates and local authorities now
+record create, update and delete actions through `AuditWriter`. These entries
+identify the record, actor, action and time without copying request payloads.
+Each write flushes its domain change before recording the audit within the same
+transaction. A failure propagates to the caller so Spring rolls back the
+transaction. The governorate regression test verifies this through Spring advice
+with a mock transaction manager. Actual PostgreSQL rollback for these additions
+requires separately approved integration coverage.
+
+The historical event listing fetches source links once per nonempty page and
+retains the existing page order and response schema. Query count and latency
+under real load still require measurement.
 
 PostgreSQL is the relational store. Spring Data JPA maps domain entities and
 Flyway manages the checked-in schema migrations. The default application and
@@ -172,6 +213,9 @@ Anonymous routes are limited to login and public Village GET routes:
 - `GET /api/v1/public/villages` and `GET /api/v1/public/villages/{id}`
 - `GET /api/v1/public/governorates`
 - `GET /api/v1/public/local-authorities`
+- `GET /api/v1/public/villages/{villageId}/population-records`
+- `GET /api/v1/public/villages/{villageId}/{section}` for the historical
+  overview, historical events, heritage sites and cultural heritage
 
 Public Village projections expose only VERIFIED, non-archived Villages. Protected
 domain APIs generally allow VIEWER reads, EDITOR/ADMIN creates and updates, and

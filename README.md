@@ -25,16 +25,18 @@ and a separate PostgreSQL 17 database for local development.
   Products, Village Agriculture, Economic Activities, Community Facilities, and
   Village create/update/soft-archive operations. A soft archive is recorded as a
   `DELETE` audit event with an explicit archive reason; it does not physically
-  remove the Village row.
+  remove the Village row. Village names, geographic relations, governorates and
+  local authorities also record transactional mutation metadata.
 - **External integration:** protected Geoapify forward/reverse geocoding behind a
   provider-neutral adapter, with PostgreSQL cache storage and provider attribution.
 
 ## Access boundaries
 
 Anonymous callers may use only `POST /api/v1/auth/login` and the public Village
-GET endpoints: `/api/v1/public/villages`, `/api/v1/public/villages/{id}`,
-`/api/v1/public/governorates`, and `/api/v1/public/local-authorities`.
-Public Village data is restricted to VERIFIED, non-archived Villages.
+GET endpoints listed in the OpenAPI public allowlist. These include village
+discovery, geographic catalogues and published population and heritage sections.
+Public village data is restricted to verified, non-archived villages. Public
+child records also require verified status.
 
 All other APIs require a Bearer JWT. The common CRUD policy is VIEWER read access,
 EDITOR/ADMIN create and update access, and ADMIN delete access. Some workflows are
@@ -52,11 +54,18 @@ Audit pages require an authenticated live API and are not simulated as real data
 
 ## Documentation and evidence
 
-- [Architecture](ARCHITECTURE.md)
+- [Architecture, component diagram and technology rationale](ARCHITECTURE.md)
+- [ERD](docs/database/QARYATI_ERD.mmd) and [database contract](docs/database/DATABASE_CONTRACT.md)
+- [ADR 0001 · Modular monolith](docs/adr/0001-modular-monolith.md)
+- [ADR 0002 · PostgreSQL and publication](docs/adr/0002-postgresql-provenance-and-publication.md)
+- [ADR 0003 · Geocoding provider and cache](docs/adr/0003-provider-isolation-and-cache.md)
+- [OpenAPI file](docs/api/openapi.json) and [Apidog import and coverage checks](docs/api/README.md)
+- [Guarded k6 read/write scenarios and results templates](performance/k6/README.md)
 - [Frontend/backend contracts](docs/integration/FRONTEND_BACKEND_CONTRACTS.md)
 - [Village management contract](docs/village/VILLAGE_MANAGEMENT.md)
 - [Population contract](docs/population/POPULATION_RECORDS.md)
 - [Safe demonstration runbook](docs/DEMO_RUNBOOK.md)
+- [Isolated Docker, Flyway, PostgreSQL and Geoapify verification](docs/integration/ISOLATED_VERIFICATION.md)
 
 Recorded verification evidence includes approved PostgreSQL integration runs,
 database-independent backend/service/architecture runs, and frontend mocked
@@ -70,14 +79,23 @@ remain separate approved activities.
 | Approved selected PostgreSQL integration classes | 35 passed | Used the dedicated, approved test database; not a production or development database run. |
 | Database-independent regression run | 216 passed | Mock/unit/controller/service/architecture coverage; no PostgreSQL or live provider claim. |
 | Those two recorded runs together | 251 passed | Historical evidence from separate runs, not a current unified CI result. |
+| A04 selected Java regression run | 301 passed | Included Modulith, MockMvc, service and rollback-advice tests. |
+| A04 selected frontend compatibility run | 87 passed | Client, session and source contracts without a live API. |
+
+From the repository root, run `node docs/api/generate-openapi.mjs --check`
+to verify that the checked-in API specification matches the controller and DTO
+inventory. See the [Apidog checklist](docs/api/README.md) for reviewer checks.
+The specification is prepared locally. Apidog import, deployment and k6
+measurements require separate verification.
 
 ## Known limitations
 
-- Verification decisions record workflow/audit history but do not change
-  `Village.status` or publish a Village.
+- Advisory verification records a decision. Canonical review/verify and reopen
+  change eligibility for public access.
 - Conflict resolution records a decision but does not apply a canonical value to a
   Village field.
-- Not every Village subresource or catalogue mutation has audit coverage yet.
+- Database rollback of the A04 administrative audit additions still requires
+  isolated integration verification.
 - The project seeds roles, not demo users; live authenticated demonstrations need
   approved synthetic fixtures and an isolated database.
 

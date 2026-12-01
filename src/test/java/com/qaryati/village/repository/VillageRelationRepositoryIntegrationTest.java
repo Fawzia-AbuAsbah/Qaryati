@@ -88,7 +88,7 @@ class VillageRelationRepositoryIntegrationTest {
         var a = village(); var b = village(); var sourceId = a.getId(); var targetId = b.getId();
         b.setArchivedAt(Instant.EPOCH); b.setStatus(VillageStatus.VERIFIED); villages.saveAndFlush(b);
         em.clear();
-        var service = new VillageRelationService(villages,relations,mapper);
+        var service = new VillageRelationService(villages,relations,mapper, org.mockito.Mockito.mock(com.qaryati.dataquality.api.AuditWriter.class));
         var created = service.create(sourceId,new VillageRelationRequest(targetId,null,VillageRelationType.ADJACENT,BigDecimal.ZERO));
         a = villages.findById(sourceId).orElseThrow(); b = villages.findById(targetId).orElseThrow();
         assertEquals(LockModeType.PESSIMISTIC_WRITE,em.getLockMode(a));

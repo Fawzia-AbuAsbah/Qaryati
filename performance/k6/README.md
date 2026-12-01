@@ -1,8 +1,8 @@
-# Guarded Village read workload
+# Guarded Village read and write workloads
 
 **Implemented, not executed. No performance environment or load run is approved.**
 
-This script performs only authenticated Village GETs. It never logs in, creates
+The read script performs only authenticated Village GETs. It never logs in, creates
 fixtures, changes data, starts services, runs migrations or cleans up records.
 No measured results are supplied here.
 
@@ -11,8 +11,10 @@ No measured results are supplied here.
 Before any future k6 command, independently verify the deployed API instance and
 its **actual datasource**, including database/server identity, ownership and
 schema readiness. Require an exclusively reserved database containing synthetic
-data only, dedicated test accounts, and a stable fixture manifest. Never use
-`qaryati_db` or `qaryati_governorate_dev`.
+data only, dedicated test accounts, and a stable fixture manifest. Both scripts
+require a `qaryati_perf_<suffix>` database name. The protected targets
+`qaryati_db`, `qaryati_test_db`, `qaryati_real_data` and
+`qaryati_v3_migration_20261130` are excluded by that policy.
 
 `qaryati_test_db` is **UNVERIFIED**. Its name, the existing Java test guards,
 localhost, a port number, a URL match or the attestation string below does not
@@ -72,18 +74,16 @@ them in source, command-line arguments, screenshots, logs or result artifacts.
 
 | Variable | Requirement |
 | --- | --- |
-| `QARYATI_PERF_BASE_URL` | Exact origin only: lowercase scheme/host, optional explicit port, no trailing slash, path, userinfo, query, fragment or escaping. |
+| `QARYATI_PERF_BASE_URL` | Literal loopback origin `127.0.0.1` or `[::1]`, explicit port 1024–65535 excluding 5432, 5433, 8080 and 8081, with no path, userinfo, query or fragment. |
 | `QARYATI_PERF_EXPECTED_BASE_URL` | Exact same origin, copied from the independently verified target record. |
 | `QARYATI_PERF_APPROVAL` | Literal `verified-exclusive-synthetic-target`, supplied only after independent target verification and separate execution approval. |
-| `QARYATI_PERF_DATABASE_NAME` | Operator-attested actual database name: lowercase letters/digits/underscores, first character a letter, at most 63 characters. Forbidden development names are rejected. This is not a backend identity check. |
+| `QARYATI_PERF_DATABASE_NAME` | Operator-attested actual database name `qaryati_perf_<suffix>`. The suffix starts with a lowercase letter or digit and contains only lowercase letters, digits and underscores. |
 | `QARYATI_PERF_DATASET_ID` | Nonsecret fixture-manifest identifier, 1-64 letters/digits/underscores/hyphens, beginning with a letter/digit. |
 | `QARYATI_PERF_TOKEN` | Raw application Bearer JWT, without a `Bearer ` prefix. Never printed or returned from setup. |
 | `QARYATI_PERF_VILLAGE_IDS` | JSON array of 1-10 unique, known, positive synthetic Village IDs, each a canonical decimal string. Numeric JSON values are rejected to prevent rounding before validation. |
 | `QARYATI_PERF_SEARCH_TERMS` | JSON array of 1-5 unique synthetic search strings: nonempty, already trimmed, at most 180 code units, no control characters, valid URI encoding. Each must match fixtures with the configured filters. |
 
-HTTPS origins support ASCII DNS names and canonical IPv4 addresses. The only
-supported IPv6 literal is `[::1]`. HTTP is restricted to exact localhost,
-127.0.0.1 or `[::1]`, and additionally requires
+The read script supports HTTPS on literal loopback. HTTP additionally requires
 `QARYATI_PERF_ALLOW_HTTP_LOOPBACK=true`. This opt-in does not approve the current
 local application or establish database isolation. Remote plaintext HTTP,
 single-label remote hosts, ambiguous numeric addresses and credential-bearing
@@ -236,6 +236,57 @@ Measured bottleneck: **NOT MEASURED**. Optimization/change: **NOT IMPLEMENTED**.
 Runtime/query evidence, repeat-run variation and before/after interpretation:
 **OUTSTANDING**.
 
-The professor's separate authenticated write-oriented scenario, owned-record
-cleanup/reconciliation procedure and actual before/after measurements remain
-outstanding. This read-only script does not satisfy those deliverables by itself.
+## Authenticated write workload
+
+Setup uses GET to check the EDITOR-only account and a synthetic governorate
+whose name starts with `K6_SYNTHETIC_`. Each measured iteration creates one
+DRAFT village with a unique synthetic name and updates only the ID returned
+by its validated creation response. It checks 201 and 200, ID, name,
+description, governorate, status, absent coordinates and archive state.
+Unexpected results stop the run. The script does not log in, retry writes,
+publish, archive or delete records.
+
+Supply the common approval, database, dataset and origin settings above.
+The write script requires HTTP on literal loopback with the opt-in flag.
+
+| Additional variable | Requirement |
+| --- | --- |
+| `QARYATI_PERF_WRITE_APPROVAL` | `verified-disposable-write-target` after independent identity verification and separate write authorization. |
+| `QARYATI_PERF_WRITE_TOKEN` | Dedicated EDITOR-only account JWT with at least 110 seconds of remaining lifetime at initialization. |
+| `QARYATI_PERF_WRITE_RUN_ID` | Unused random 24-character lowercase hexadecimal run identifier, reserved in the fixture manifest. |
+| `QARYATI_PERF_WRITE_GOVERNORATE_ID` | Positive safe integer ID of the synthetic governorate. |
+
+Before either run, verify the owner and identity of the actual database used
+by the process listening on the dedicated port, successful V1–V3 history and
+the exclusive synthetic fixture manifest. Check that no records use the new
+run prefix before writes. Launch locally without proxy, tunnel, HTTP debug
+or cloud output. The guard and preflight supplement independent target
+verification.
+
+Commands for a future separately approved run:
+
+```powershell
+k6 run performance/k6/villages-read.js
+k6 run performance/k6/villages-write.js
+```
+
+The write profile is fixed at one virtual user, 30 seconds, one second between
+pairs and a maximum of 30 create/update pairs. Keep the same profile and a
+fresh equivalent fixture snapshot for baseline and after runs. A timeout can
+leave a committed record. Reconcile only the run's name prefix on the
+disposable target before retrying or disposing of the environment.
+
+### Write performance results
+
+No run has been executed.
+
+| Version | Operation | Attempts | Avg ms | p95 ms | Requests/s | HTTP error % | Contract failure % |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | POST village | | | | | | |
+| Baseline | PUT village | | | | | | |
+| After | POST village | | | | | | |
+| After | PUT village | | | | | | |
+
+Record the commit, run ID, dataset, environment, cache state and repeated-run
+variation. Separate setup traffic from measured traffic. Attach evidence for
+the bottleneck, likely cause, selected optimization and before/after effect.

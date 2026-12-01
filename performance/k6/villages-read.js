@@ -79,11 +79,14 @@ function origin(value, name) {
 
 function configuration() {
   if (required('APPROVAL') !== APPROVAL) invalid('APPROVAL');
+  if (['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']
+    .some(name => __ENV[name])) throw new Error('Proxy settings are incompatible with a local performance target.');
   const base = origin(required('BASE_URL'), 'BASE_URL');
   if (origin(required('EXPECTED_BASE_URL'), 'EXPECTED_BASE_URL') !== base) invalid('EXPECTED_BASE_URL');
+  const target = /^https?:\/\/(?:127\.0\.0\.1|\[::1\]):([1-9][0-9]{3,4})$/.exec(base);
+  if (!target || Number(target[1]) < 1024 || ['5432', '5433', '8080', '8081'].includes(target[1])) invalid('BASE_URL');
   const database = required('DATABASE_NAME');
-  if (!/^[a-z][a-z0-9_]{0,62}$/.test(database)
-      || ['qaryati_db', 'qaryati_governorate_dev'].includes(database)) invalid('DATABASE_NAME');
+  if (!/^qaryati_perf_[a-z0-9][a-z0-9_]{0,49}$/.test(database)) invalid('DATABASE_NAME');
   const dataset = required('DATASET_ID');
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(dataset)) invalid('DATASET_ID');
 

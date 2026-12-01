@@ -31,7 +31,7 @@ public class PublicPopulationRecordService {
 
     public PublicPopulationRecordPageResponse getByVillageId(Long villageId, int page, int size) {
         validVillageId(villageId);
-        if (page < 0 || size < 1 || size > 100) {
+        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination");
         }
         var village = villages.findById(villageId)

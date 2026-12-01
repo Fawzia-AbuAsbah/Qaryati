@@ -138,6 +138,23 @@ class GeocodingServiceTest {
     }
 
     @Test
+    void refreshesExpiredCacheAndDoesNotReturnStaleDataOnProviderFailure() throws Exception {
+        Instant expired = Instant.now().minusSeconds(60);
+        var cached = new GeocodingCache("geoapify", "hash",
+                objectMapper.writeValueAsString(List.of(result())), expired.minusSeconds(60), expired);
+        when(cacheRepository.findByProviderAndQueryHash(eq("geoapify"), anyString())).thenReturn(Optional.of(cached));
+        when(provider.forward("Ramallah")).thenThrow(
+                new GeocodingProviderException(GeocodingProviderException.Reason.RATE_LIMITED)).thenReturn(List.of());
+
+        assertStatus(429, () -> service.search("Ramallah"));
+        assertEquals(expired, cached.getExpiresAt());
+        verify(cacheRepository, never()).saveAndFlush(any());
+        assertFalse(service.search("Ramallah").cached());
+        assertTrue(cached.getExpiresAt().isAfter(Instant.now()));
+        verify(cacheRepository).saveAndFlush(cached);
+    }
+
+    @Test
     void toleratesConcurrentCacheInsertConflict() {
         when(cacheRepository.findByProviderAndQueryHash(eq("geoapify"), anyString())).thenReturn(Optional.empty());
         when(provider.forward("Ramallah")).thenReturn(List.of(result()));

@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.hamcrest.Matchers.aMapWithSize;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -109,7 +111,13 @@ class LoginControllerTest {
 
     @Test
     void anonymousMeIsUnauthorizedWithoutAuthenticationOrTokenServiceCalls() throws Exception {
-        mvc.perform(get(ME)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ME))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$", aMapWithSize(5)))
+                .andExpect(jsonPath("$.message").value("Authentication required"))
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE,
+                        "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\""));
 
         verifyNoInteractions(authenticationService, jwtService, decoder, users, rateLimits);
     }
@@ -120,7 +128,11 @@ class LoginControllerTest {
         when(decoder.decode(token)).thenThrow(new BadJwtException("Synthetic invalid token"));
 
         mvc.perform(get(ME).header("Authorization", "Bearer " + token))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$", aMapWithSize(5)))
+                .andExpect(jsonPath("$.message").value("Authentication required"))
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("error=\"invalid_token\"")));
 
         verify(decoder).decode(token);
         verifyNoMoreInteractions(decoder);
@@ -175,7 +187,9 @@ class LoginControllerTest {
 
         mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON).content(LOGIN_JSON))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().json("{\"error\":\"Invalid credentials\"}", JsonCompareMode.STRICT));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE))
+                .andExpect(jsonPath("$.message").value("Invalid credentials"));
 
         verify(authenticationService).authenticate(LOGIN_REQUEST);
         verify(rateLimits).allowRequest(anyString());
@@ -190,10 +204,26 @@ class LoginControllerTest {
 
         mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(content().json("{\"error\":\"Invalid request data\"}", JsonCompareMode.STRICT));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Invalid request data"));
 
         verify(rateLimits).allowRequest(anyString());
         verifyNoMoreInteractions(rateLimits);
+        verifyNoInteractions(authenticationService, jwtService, decoder, users);
+    }
+
+    @Test
+    void throttledLoginHasRetryAfterAndJsonBeforeMvcValidation() throws Exception {
+        when(rateLimits.allowRequest(anyString())).thenReturn(false);
+
+        mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON).content("{"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "60"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Too many login attempts"))
+                .andExpect(jsonPath("$", aMapWithSize(5)));
+
+        verify(rateLimits).allowRequest(anyString());
         verifyNoInteractions(authenticationService, jwtService, decoder, users);
     }
 

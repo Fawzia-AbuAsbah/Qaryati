@@ -2,6 +2,8 @@
 package com.qaryati.village.service;
 
 import com.qaryati.common.exception.DuplicateResourceException;
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
 import com.qaryati.village.dto.GovernorateRequest;
 import com.qaryati.village.mapper.GovernorateMapper;
 import com.qaryati.village.repository.GovernorateRepository;
@@ -15,19 +17,26 @@ import java.util.Optional;
 import java.util.List;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import com.qaryati.common.exception.ResourceNotFoundException;
 import static org.mockito.Mockito.*;
 
 class GovernorateServiceTest {
 
     private GovernorateRepository repository;
+    private AuditWriter audits;
     private GovernorateService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(GovernorateRepository.class);
         GovernorateMapper mapper = new GovernorateMapper();
-        service = new GovernorateService(repository, mapper);
+        audits = mock(AuditWriter.class);
+        service = new GovernorateService(repository, mapper, audits);
     }
 
     @Test
@@ -75,6 +84,33 @@ class GovernorateServiceTest {
         assertEquals("NABLUS", response.code());
 
         verify(repository).saveAndFlush(any(Governorate.class));
+        verify(audits).record("GOVERNORATE", 1L, AuditAction.CREATE, null, null);
+    }
+
+    @Test
+    void auditFailureRollsBackDeleteThroughSpringProxy() {
+        var governorate = new Governorate();
+        governorate.setId(1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(governorate));
+        var manager = mock(PlatformTransactionManager.class);
+        var transaction = mock(TransactionStatus.class);
+        when(manager.getTransaction(any())).thenReturn(transaction);
+        doThrow(new IllegalStateException("Audit unavailable"))
+                .when(audits).record("GOVERNORATE", 1L, AuditAction.DELETE, null, null);
+        var proxy = new ProxyFactory(service);
+        var interceptor = new TransactionInterceptor();
+        interceptor.setTransactionManager(manager);
+        interceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        proxy.addAdvice(interceptor);
+
+        assertThrows(IllegalStateException.class, () -> ((GovernorateService) proxy.getProxy()).delete(1L));
+
+        InOrder order = inOrder(repository, audits, manager);
+        order.verify(repository).delete(governorate);
+        order.verify(repository).flush();
+        order.verify(audits).record("GOVERNORATE", 1L, AuditAction.DELETE, null, null);
+        order.verify(manager).rollback(transaction);
+        verify(manager, never()).commit(any());
     }
 
     @Test

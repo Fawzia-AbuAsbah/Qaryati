@@ -30,10 +30,13 @@ import javax.sql.DataSource;
 import java.time.Instant;
 import java.util.List;
 
+import static org.hamcrest.Matchers.aMapWithSize;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.isEmptyString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -119,10 +122,16 @@ class PopulationRecordControllerTest {
             mvc.perform(request(method(operation), path(operation))
                             .contentType(MediaType.APPLICATION_JSON).content(json))
                     .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$", aMapWithSize(5)))
                     .andExpect(jsonPath("$.status").value(400))
                     .andExpect(jsonPath("$.timestamp").isNotEmpty())
                     .andExpect(jsonPath("$.error").value("Bad Request"))
-                    .andExpect(jsonPath("$.message").isNotEmpty())
+                    .andExpect(jsonPath("$.message").value(switch (json) {
+                        case "{}" -> is("Invalid population request");
+                        case "{" -> is("Invalid population request: check field names, types, dates and methodology");
+                        default -> not(isEmptyString());
+                    }))
                     .andExpect(jsonPath("$.path").value(path(operation)));
         }
     }

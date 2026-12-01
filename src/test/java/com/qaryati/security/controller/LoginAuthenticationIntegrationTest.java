@@ -71,11 +71,11 @@ class LoginAuthenticationIntegrationTest {
         User enabled = createUser(true);
         User disabled = createUser(false);
         login(enabled.getUsername(), "WrongPassword").andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Invalid credentials"));
+                .andExpect(jsonPath("$.message").value("Invalid credentials"));
         login("nonexistent_" + UUID.randomUUID(), "WrongPassword").andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Invalid credentials"));
+                .andExpect(jsonPath("$.message").value("Invalid credentials"));
         login(disabled.getUsername(), "TestPassword123!").andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Invalid credentials"));
+                .andExpect(jsonPath("$.message").value("Invalid credentials"));
     }
 
     @Test

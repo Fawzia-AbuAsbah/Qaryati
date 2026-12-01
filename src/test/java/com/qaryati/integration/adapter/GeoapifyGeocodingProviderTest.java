@@ -7,6 +7,8 @@ import com.qaryati.integration.config.GeoapifyProperties;
 import com.qaryati.integration.exception.GeocodingProviderException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -72,10 +74,40 @@ class GeoapifyGeocodingProviderTest {
     void translatesRateLimitAndTimeout() throws Exception {
         when(transport.get(any(), any())).thenReturn(new GeoapifyHttpResponse(429, "{}"));
         assertReason(GeocodingProviderException.Reason.RATE_LIMITED, () -> provider.forward("Ramallah"));
+        verify(transport).get(any(), any());
 
         reset(transport);
         when(transport.get(any(), any())).thenThrow(new HttpTimeoutException("timeout"));
         assertReason(GeocodingProviderException.Reason.TIMEOUT, () -> provider.forward("Ramallah"));
+        verify(transport).get(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://invalid host", "http://example.invalid",
+            "https://example.invalid?query=value", "https://example.invalid#fragment",
+            "https://user@example.invalid", "https://example.invalid:65536"})
+    void rejectsUnsafeBaseBeforeTransportWithoutRetainingConfiguration(String base) {
+        properties.setBaseUrl(base);
+
+        assertReason(GeocodingProviderException.Reason.CONFIGURATION, () -> provider.forward("query"));
+        verifyNoInteractions(transport);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {500, 503})
+    void stopsAfterRetryExhaustion(int status) throws Exception {
+        when(transport.get(any(), any())).thenReturn(new GeoapifyHttpResponse(status, "{}"));
+
+        assertReason(GeocodingProviderException.Reason.UPSTREAM, () -> provider.forward("query"));
+        verify(transport, times(2)).get(any(), any());
+    }
+
+    @Test
+    void neverRetainsTransportDiagnosticsThatMayContainSecrets() throws Exception {
+        when(transport.get(any(), any())).thenThrow(new IOException("provider request URI"));
+
+        assertReason(GeocodingProviderException.Reason.NETWORK, () -> provider.forward("query"));
+        verify(transport, times(2)).get(any(), any());
     }
 
     @Test
@@ -120,5 +152,7 @@ class GeoapifyGeocodingProviderTest {
     private void assertReason(GeocodingProviderException.Reason expected, Runnable call) {
         var exception = assertThrows(GeocodingProviderException.class, call::run);
         assertEquals(expected, exception.getReason());
+        assertEquals(expected.name(), exception.getMessage());
+        assertNull(exception.getCause());
     }
 }

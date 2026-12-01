@@ -134,11 +134,42 @@ class HistoricalEventServiceTest {
         VerificationStatus filter = role.equals("VIEWER") ? VerificationStatus.VERIFIED : null;
         var pageable = PageRequest.of(0,20,Sort.by("id").ascending());
         when(repository.findVisiblePage(1L,filter,pageable)).thenReturn(new PageImpl<>(List.of(event),pageable,42));
+        when(links.sourceIdsByEventIds(List.of(3L))).thenReturn(Map.of(3L, List.of(2L)));
         var page = service.getAll(0,20,1L);
         assertEquals(42,page.totalElements()); assertEquals(3,page.totalPages());
+        verify(links).sourceIdsByEventIds(List.of(3L));
+        verify(links, never()).sourceIds(anyLong());
         verify(repository).findVisiblePage(1L,filter,pageable);
         status(400, () -> service.getAll(-1,20,null)); status(400, () -> service.getAll(0,101,null));
         status(400, () -> service.getAll(0,0,null)); status(400, () -> service.getAll(0,20,0L));
         status(400, () -> service.getById(0L));
+        status(400, () -> service.getAll(Integer.MAX_VALUE, 2, null));
+    }
+
+    @Test void loadsSourcesOnceForMultipleEventsAndSkipsAnEmptyPage() {
+        role("EDITOR");
+        var second = mock(HistoricalEvent.class);
+        when(second.getId()).thenReturn(4L);
+        var pageable = PageRequest.of(0, 20, Sort.by("id").ascending());
+        when(repository.findVisiblePage(null, null, pageable))
+                .thenReturn(new PageImpl<>(List.of(event, second)), Page.empty());
+        when(links.sourceIdsByEventIds(List.of(3L, 4L)))
+                .thenReturn(Map.of(3L, List.of(2L, 5L), 4L, List.of()));
+
+        var page = service.getAll(0, 20, null);
+        assertEquals(List.of(3L, 4L), page.content().stream().map(HistoricalEventResponse::id).toList());
+        assertEquals(List.of(2L, 5L), page.content().getFirst().sourceIds());
+        assertTrue(page.content().getLast().sourceIds().isEmpty());
+        assertTrue(service.getAll(0, 20, null).content().isEmpty());
+        verify(links).sourceIdsByEventIds(List.of(3L, 4L));
+        verify(links, never()).sourceIds(anyLong());
+    }
+
+    @Test void eventMissingFromBatchRetainsNotFoundBehavior() {
+        var pageable = PageRequest.of(0, 20, Sort.by("id").ascending());
+        when(repository.findVisiblePage(null, null, pageable)).thenReturn(new PageImpl<>(List.of(event)));
+        when(links.sourceIdsByEventIds(List.of(3L))).thenReturn(Map.of());
+
+        status(404, () -> service.getAll(0, 20, null));
     }
 }

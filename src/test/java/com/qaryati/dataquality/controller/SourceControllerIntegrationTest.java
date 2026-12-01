@@ -305,7 +305,7 @@ class SourceControllerIntegrationTest {
         mvc.perform(get("/api/v1/sources/999999999")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.message")
                         .value("Source not found"));
     }
 
@@ -324,7 +324,7 @@ class SourceControllerIntegrationTest {
                             }
                             """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.message")
                         .value("Invalid request data"));
     }
 
@@ -344,7 +344,7 @@ class SourceControllerIntegrationTest {
                             }
                             """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.message")
                         .value("Invalid request body or source type"));
     }
 
@@ -364,7 +364,7 @@ class SourceControllerIntegrationTest {
                             }
                             """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.message")
                         .value("Invalid request body or source type"));
     }
 
