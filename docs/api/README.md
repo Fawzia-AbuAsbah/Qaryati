@@ -67,11 +67,17 @@ The static check does not establish actual servlet or deployment responses.
 ## Published-site verification and synchronization
 
 The checked-in file passes the 120-operation source check. The published
-[Qaryati API](https://rjjjfvcsel.apidog.io/) returned HTTP 200. Its public
-page payload contained 120 distinct endpoint identifiers, and all 74 distinct
-`/api/v1/` paths matched the local inventory. This checks reachability and
-path coverage. The release review still needs a comparison of method/path
-pairs, role notes, schemas, headers and examples from an authorized export.
+[Qaryati API](https://rjjjfvcsel.apidog.io/) returned HTTP 200. The public
+navigation payload contained 120 distinct endpoint identifiers. After
+deduplication by endpoint ID, all 120 HTTP method/path pairs matched the local
+specification across 74 distinct paths. The public navigation payload does not
+provide a complete request/response, security, role, header and example export.
+The release review still needs that comparison from an authorized export.
+The sampled detail pages for login, public villages, conflict resolution and
+geocoding exposed the expected anonymous/protected distinction and response
+variant counts (4, 2, 6 and 9). The login detail included `Retry-After` and the
+structured error component. These samples do not establish full schema/example
+parity or prove that Apidog visibly renders the custom role extension.
 There was no import, publish or project change in this verification.
 
 From the authorized workspace, export the current project as OpenAPI JSON

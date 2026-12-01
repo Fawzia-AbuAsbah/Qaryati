@@ -60,6 +60,7 @@ Audit pages require an authenticated live API and are not simulated as real data
 - [ADR 0002 · PostgreSQL and publication](docs/adr/0002-postgresql-provenance-and-publication.md)
 - [ADR 0003 · Geocoding provider and cache](docs/adr/0003-provider-isolation-and-cache.md)
 - [OpenAPI file](docs/api/openapi.json) and [Apidog import and coverage checks](docs/api/README.md)
+- [Published Apidog documentation](https://rjjjfvcsel.apidog.io/)
 - [Measured k6 comparison](docs/performance/VILLAGE_K6_REPORT.md) and [guarded workload scripts](performance/k6/README.md)
 - [Final submission checklist and PR draft](docs/FINAL_SUBMISSION.md)
 - [Executed Beita publication pilot](docs/integration/PCBS_DEMO_IMPORT.md)
@@ -76,6 +77,11 @@ The public record returned 11,682 as a 2017 PCBS census figure. Provider tests
 use mocked transport, and live VIEWER and conflict resolution remain separate
 checks on a disposable target.
 
+The final submission branch adds server-generated request correlation to safe
+operational summaries and the existing audit correlation column. See the
+[request logging runbook](docs/integration/FINAL_VERIFICATION.md#request-correlation-and-operational-logging)
+for scope and test evidence.
+
 | Recorded scope | Result | Boundary |
 | --- | --- | --- |
 | Approved selected PostgreSQL integration classes | 35 passed | Used the dedicated, approved test database; not a production or development database run. |
@@ -89,8 +95,8 @@ checks on a disposable target.
 From the repository root, run `node docs/api/generate-openapi.mjs --check`
 to verify that the checked-in API specification matches the controller and DTO
 inventory. The published Apidog landing page returned HTTP 200 and exposed
-120 endpoint identifiers and the same set of 74 paths. The hosted method,
-schema, authorization and example comparison remains a release check. See the
+120 method/path pairs that matched the checked-in specification. Hosted schema,
+authorization, response metadata and example parity remains a release check. See the
 [Apidog checklist](docs/api/README.md).
 
 ## Known limitations

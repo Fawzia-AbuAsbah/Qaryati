@@ -4,10 +4,37 @@ import { createApiClient } from './apiClient.js'
 import { createVillageDetailsService, villageDetailsService } from './villageDetailsService.js'
 import { createLatestExplorerRequest } from './explorerRequest.js'
 import { publicVillageCapabilities } from './villageMode.js'
+import { catalogueName } from './usePublicGeographicCatalogues.js'
 
 const village = (id = 42, extra = {}) => ({ id, governorateId: 2, localAuthorityId: null, nameAr: 'بتير', nameEn: null,
   latitude: null, longitude: null, nameOrigin: null, locationDescription: 'Public village location', elevationM: null, areaKm2: null, ...extra })
 const json = (dto, status = 200) => new Response(JSON.stringify(dto), { status })
+
+test('Details resolves Beita governorate through the shared catalogue hook contract', async t => {
+  const fetchImpl = t.mock.fn((url, init) => {
+    assert.equal(init.headers.has('Authorization'), false)
+    assert.equal(init.credentials, 'omit')
+    switch (url) {
+      case '/api/v1/public/villages/1':
+        return json(village(1, { governorateId: 1, nameAr: 'بيتا', nameEn: 'Beita' }))
+      case '/api/v1/public/governorates':
+        return json([{ id: 1, nameAr: 'نابلس', nameEn: 'Nablus' }])
+      case '/api/v1/public/local-authorities?governorateId=1':
+        return json([])
+      default:
+        assert.fail('Unexpected public catalogue request')
+    }
+  })
+  const service = createVillageDetailsService({ mode: 'api', request: createApiClient({ fetchImpl }) })
+  const details = await service.getVillage('1')
+  const items = await service.listGovernorates()
+  assert.equal(details.name, 'بيتا')
+  assert.equal(catalogueName({ items }, details.governorateId), 'نابلس')
+  assert.equal(details.localAuthorityId, null)
+  assert.deepEqual(await service.listLocalAuthorities({ governorateId: details.governorateId }), [])
+  assert.equal(fetchImpl.mock.callCount(), 3)
+})
+
 function fixture(t, handler = () => json(village()), options = {}) {
   const fetchImpl = t.mock.fn((url, init) => {
     const parsed = new URL(url, 'https://frontend.example.test')

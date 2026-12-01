@@ -72,7 +72,11 @@ export function createVillageDetailsService({ mode = 'mock', identityVerified = 
     // Existing protected handlers are not public section contracts.
     throw new VillageAccessError('UNAVAILABLE_SECTION')
   }
-  return { mode, available: access.available, getVillage, getGovernorates, getLocalAuthorities, getPublicPopulation, listSection }
+  return {
+    mode, available: access.available, getVillage, getGovernorates, getLocalAuthorities,
+    listGovernorates: getGovernorates, listLocalAuthorities: getLocalAuthorities,
+    getPublicPopulation, listSection,
+  }
 }
 
 export const villageDetailsService = createVillageDetailsService({ mode: villageDataMode })
