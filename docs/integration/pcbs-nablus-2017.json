@@ -1,0 +1,25 @@
+{
+  "scope": "Reviewed data manifest for the isolated demo; not an executable import",
+  "publisher": "Palestinian Central Bureau of Statistics",
+  "publicationTitle": "Population, Housing and Establishments Census 2017: Census Final Results - Summary",
+  "publicationYear": 2018,
+  "edition": "Updated Version, July 2018",
+  "publicationNumber": "2383",
+  "sourceUrl": "https://www.pcbs.gov.ps/Downloads/book2383.pdf#page=120",
+  "table": 29,
+  "page": 120,
+  "referenceYear": 2017,
+  "referenceDate": "2017-12-01",
+  "methodology": "CENSUS",
+  "governorate": { "nameAr": "نابلس", "nameEn": "Nablus" },
+  "localities": [
+    { "localityCode": "151215", "nameAr": "بيتا", "nameEn": "Beita", "populationCount": 11682 },
+    { "localityCode": "151185", "nameAr": "حوارة", "nameEn": "Huwwara", "populationCount": 6659 },
+    { "localityCode": "151080", "nameAr": "بورين", "nameEn": "Burin", "populationCount": 2844 },
+    { "localityCode": "151090", "nameAr": "بيت فوريك", "nameEn": "Beit Furik", "populationCount": 13477 },
+    { "localityCode": "151135", "nameAr": "عورتا", "nameEn": "A’warta", "populationCount": 7054 },
+    { "localityCode": "151245", "nameAr": "جماعين", "nameEn": "Jamma'in", "populationCount": 7436 },
+    { "localityCode": "150990", "nameAr": "تل", "nameEn": "Tell", "populationCount": 5162 },
+    { "localityCode": "151010", "nameAr": "روجيب", "nameEn": "Rujeib", "populationCount": 5964 }
+  ]
+}
