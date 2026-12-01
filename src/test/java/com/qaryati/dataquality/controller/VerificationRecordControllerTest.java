@@ -77,14 +77,14 @@ class VerificationRecordControllerTest {
     @WithMockUser(roles = "VIEWER")
     void invalidEntityTypesReturn400WithoutRepositoryAccess(String entityType) throws Exception {
         mvc.perform(get("/api/v1/verifications").param("entityType", entityType).param("entityId", "7"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").isString());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
         verifyNoInteractions(repository, villages, users, audits);
     }
 
     @Test @WithMockUser(roles = "VIEWER")
     void overlongEntityTypeReturns400() throws Exception {
         mvc.perform(get("/api/v1/verifications").param("entityType", "VILLAGE" + " ".repeat(74)).param("entityId", "7"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Invalid entity type"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Invalid entity type"));
         verifyNoInteractions(repository, villages, users, audits);
     }
 
@@ -92,7 +92,7 @@ class VerificationRecordControllerTest {
     @WithMockUser(roles = "VIEWER")
     void nonpositiveIdsReturn400WithoutRepositoryAccess(String entityId) throws Exception {
         mvc.perform(get("/api/v1/verifications").param("entityType", "VILLAGE").param("entityId", entityId))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Entity ID must be positive"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Entity ID must be positive"));
         verifyNoInteractions(repository, villages, users, audits);
     }
 
@@ -100,7 +100,7 @@ class VerificationRecordControllerTest {
     @WithMockUser(roles = "VIEWER")
     void malformedIdsReturn400(String entityId) throws Exception {
         mvc.perform(get("/api/v1/verifications").param("entityType", "VILLAGE").param("entityId", entityId))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Invalid parameter: entityId"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Invalid parameter: entityId"));
         verifyNoInteractions(repository, villages, users, audits);
     }
 

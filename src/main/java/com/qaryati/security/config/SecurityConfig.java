@@ -2,6 +2,7 @@
 package com.qaryati.security.config;
 
 import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -23,11 +24,12 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtAuthenticationConverter jwtAuthenticationConverter,
-            LoginRateLimitService loginRateLimitService)
+            LoginRateLimitService loginRateLimitService, ObjectMapper json)
             throws Exception {
 
         http
-                .addFilterBefore(new LoginRateLimitFilter(loginRateLimitService), BearerTokenAuthenticationFilter.class)
+                .addFilterBefore(new SecurityErrorBodyFilter(json), BearerTokenAuthenticationFilter.class)
+                .addFilterBefore(new LoginRateLimitFilter(loginRateLimitService, json), BearerTokenAuthenticationFilter.class)
                 // For stateless REST APIs using Bearer JWT,
                 // without cookie-based authentication
                 .csrf(csrf -> csrf.disable())

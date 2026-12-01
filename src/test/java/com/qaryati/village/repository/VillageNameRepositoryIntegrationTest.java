@@ -113,7 +113,7 @@ class VillageNameRepositoryIntegrationTest {
         // Inserted entities retain Hibernate's internal WRITE mode. Clear fixture state
         // so the service query establishes the lock mode asserted on the reloaded parent.
         em.clear();
-        var service = new VillageNameService(villages,names,mapper);
+        var service = new VillageNameService(villages,names,mapper, org.mockito.Mockito.mock(com.qaryati.dataquality.api.AuditWriter.class));
         var created = service.create(parentId,new VillageNameRequest(" Name "," EN ",VillageNameType.TRANSLITERATION,"Notes"));
         parent = villages.findById(parentId).orElseThrow();
         assertEquals(timestamp,parent.getUpdatedAt());

@@ -77,8 +77,8 @@ class VillageSourceControllerTest {
         mvc.perform(get(path))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith("application/json"))
-                .andExpect(jsonPath("$", aMapWithSize(1)))
-                .andExpect(jsonPath("$.error").value(message));
+                .andExpect(jsonPath("$", aMapWithSize(5)))
+                .andExpect(jsonPath("$.message").value(message));
         verifyNoInteractions(links, sources, villages, audits);
     }
 
@@ -144,7 +144,7 @@ class VillageSourceControllerTest {
         mvc.perform(post("/api/v1/villages/1/sources").contentType("application/json")
                         .content("{\"sourceId\":5,\"claimNote\":\"Replacement note\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("Source is already linked to this village"));
+                .andExpect(jsonPath("$.message").value("Source is already linked to this village"));
         verify(links, times(precheckFindsDuplicate ? 0 : 1)).insertIfAbsent(1L, 5L, "Replacement note");
         verify(links, never()).saveAndFlush(any());
         verifyNoInteractions(audits);

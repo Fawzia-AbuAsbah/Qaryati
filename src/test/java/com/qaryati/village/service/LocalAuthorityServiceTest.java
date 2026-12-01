@@ -1,5 +1,7 @@
 package com.qaryati.village.service;
 
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
 import com.qaryati.common.exception.DuplicateResourceException;
 import com.qaryati.common.exception.ResourceNotFoundException;
 import com.qaryati.village.dto.LocalAuthorityRequest;
@@ -26,6 +28,7 @@ class LocalAuthorityServiceTest {
     private LocalAuthorityRepository repository;
     private GovernorateRepository governorateRepository;
     private LocalAuthorityService service;
+    private AuditWriter audits;
     private Governorate governorate;
     private LocalAuthority authority;
 
@@ -33,7 +36,8 @@ class LocalAuthorityServiceTest {
     void setUp() {
         repository = mock(LocalAuthorityRepository.class);
         governorateRepository = mock(GovernorateRepository.class);
-        service = new LocalAuthorityService(repository, governorateRepository, new LocalAuthorityMapper());
+        audits = mock(AuditWriter.class);
+        service = new LocalAuthorityService(repository, governorateRepository, new LocalAuthorityMapper(), audits);
         governorate = new Governorate();
         governorate.setId(10L);
         authority = new LocalAuthority();
@@ -61,6 +65,7 @@ class LocalAuthorityServiceTest {
 
         verify(repository).existsByGovernorateAndNameAr(same(governorate), eq(request.nameAr()));
         verify(repository).saveAndFlush(any(LocalAuthority.class));
+        verify(audits).record("LOCAL_AUTHORITY", 2L, AuditAction.CREATE, null, null);
     }
 
     @Test

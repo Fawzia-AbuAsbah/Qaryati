@@ -79,7 +79,7 @@ and [application properties](../src/main/resources/application.properties).
 `LoginRateLimitFilter` counts every POST to `/api/v1/auth/login` before MVC body
 parsing, including successful, failed and malformed requests. Each socket IP gets
 five requests per fixed one-minute window starting with its first accepted
-request. A sixth gets 429, an empty body and `Retry-After: 60`. This is a conservative
+request. A sixth gets 429, an `ApiErrorResponse` body and `Retry-After: 60`. This is a conservative
 wait duration, not an exact remaining-window countdown.
 
 Admission/counters/cleanup are synchronized and use monotonic time and saturating
@@ -146,14 +146,15 @@ requests require authentication before controller/service rules apply.
 | 429 | Login throttle; honor Retry-After and avoid repeated attempts |
 | 5xx/network failure | Infrastructure/transport failure; no guaranteed Member 3 body shape and no automatic mutation retry |
 
-Login validation uses `{"error":"Invalid request data"}`; authentication failure
-uses `{"error":"Invalid credentials"}`. Scoped Data Quality advice uses
-`{error:string}` for handled validation/binding/missing-resource/illegal-state
-errors. Malformed JSON uses `Invalid request body or source type`; missing Source
-text is normalized to `Source not found`. Security-filter and missing-parameter/
-framework failures do not promise that same JSON shape. Clients use status and
-handle empty, non-JSON and differently shaped bodies. No general source-duplicate
-409 or source-uniqueness contract is defined.
+Login and scoped Data Quality errors use `ApiErrorResponse` with
+`timestamp`, `status`, `error`, `message` and `path`. Login validation sets
+`message` to `Invalid request data`. Failed login sets it to
+`Invalid credentials`. Data Quality malformed JSON uses
+`Invalid request body or source type`, and a missing Source uses
+`Source not found`. Empty, uncommitted Bearer 401/403 responses receive the
+same JSON structure while preserving the original challenge. Clients should
+still tolerate empty or non-JSON responses from other handlers and intermediaries.
+No general source uniqueness contract is defined.
 
 Source: [DataQualityExceptionHandler](../src/main/java/com/qaryati/dataquality/exception/DataQualityExceptionHandler.java).
 
@@ -585,7 +586,7 @@ replay claims are not used as current readiness evidence.
 | Historical simulated browser | Phase 5.6 records 12 headless Edge scenarios against synthetic HTTP with sandbox disabled | Secure browser/live backend verification, real tiles or comprehensive keyboard/mobile coverage |
 | Secure browser | Later sandbox-enabled attempts did not complete; no browser started here | No completed secure interactive/responsive/keyboard validation is claimed |
 | Database-backed tests | Guarded repository/authorization/migration/HTTP test sources exist; not executed here | No current PostgreSQL pass or migration replay claimed |
-| Performance | Guarded k6 protected Village-read script/prerequisites exist, not executed | No latency/p95/throughput/bottleneck/before-after measurements; write workload outstanding |
+| Performance | Guarded k6 Village read and authenticated write scripts prepared locally | No runtime verification or latency/p95/throughput/bottleneck/before-after measurements |
 
 References: [frontend evidence](../frontend/README.md),
 [offline auth contract tests](../src/test/java/com/qaryati/security/controller/LoginControllerTest.java),

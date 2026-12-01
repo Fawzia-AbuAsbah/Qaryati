@@ -1,5 +1,7 @@
 package com.qaryati.village.service;
 
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
 import com.qaryati.common.exception.DuplicateResourceException;
 import com.qaryati.common.exception.ResourceNotFoundException;
 import com.qaryati.village.dto.LocalAuthorityRequest;
@@ -21,14 +23,16 @@ public class LocalAuthorityService {
     private final LocalAuthorityRepository repository;
     private final GovernorateRepository governorateRepository;
     private final LocalAuthorityMapper mapper;
+    private final AuditWriter audits;
 
     public LocalAuthorityService(
             LocalAuthorityRepository repository,
             GovernorateRepository governorateRepository,
-            LocalAuthorityMapper mapper) {
+            LocalAuthorityMapper mapper, AuditWriter audits) {
         this.repository = repository;
         this.governorateRepository = governorateRepository;
         this.mapper = mapper;
+        this.audits = audits;
     }
 
     @Transactional
@@ -39,14 +43,16 @@ public class LocalAuthorityService {
         LocalAuthority localAuthority = mapper.toEntity(request);
         localAuthority.setGovernorate(governorate);
 
+        LocalAuthority saved;
         try {
-            LocalAuthority saved = repository.saveAndFlush(localAuthority);
-            return mapper.toResponse(saved);
+            saved = repository.saveAndFlush(localAuthority);
         } catch (DataIntegrityViolationException ex) {
             throw new DuplicateResourceException(
                     "Local authority violates a database constraint"
             );
         }
+        audits.record("LOCAL_AUTHORITY", saved.getId(), AuditAction.CREATE, null, null);
+        return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -86,14 +92,16 @@ public class LocalAuthorityService {
         validateUniqueName(localAuthority.getGovernorate(), request.nameAr(), id);
         mapper.updateEntity(request, localAuthority);
 
+        LocalAuthority saved;
         try {
-            LocalAuthority saved = repository.saveAndFlush(localAuthority);
-            return mapper.toResponse(saved);
+            saved = repository.saveAndFlush(localAuthority);
         } catch (DataIntegrityViolationException ex) {
             throw new DuplicateResourceException(
                     "Local authority violates a database constraint"
             );
         }
+        audits.record("LOCAL_AUTHORITY", saved.getId(), AuditAction.UPDATE, null, null);
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -108,6 +116,7 @@ public class LocalAuthorityService {
                     "Cannot delete local authority because of existing references or a database constraint"
             );
         }
+        audits.record("LOCAL_AUTHORITY", id, AuditAction.DELETE, null, null);
     }
 
     private LocalAuthority findLocalAuthority(Long id) {

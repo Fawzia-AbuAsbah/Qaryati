@@ -22,6 +22,12 @@ public class EventSourceLinksService implements EventSourceLinks {
         return List.copyOf(repository.sourceIds(eventId));
     }
 
+    @Override @Transactional(readOnly = true)
+    public Map<Long, List<Long>> sourceIdsByEventIds(Collection<Long> eventIds) {
+        eventIds.forEach(EventSourceLinksService::positive);
+        return eventIds.isEmpty() ? Map.of() : repository.sourceIdsByEventIds(eventIds);
+    }
+
     @Override @Transactional
     public void linkNewEvent(Long eventId, Collection<Long> sourceIds) {
         var ids = validate(sourceIds);

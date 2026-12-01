@@ -496,3 +496,17 @@ SELECT conname, conrelid::regclass AS on_table FROM pg_constraint WHERE contype=
 Expected: 27 domain tables plus Flyway metadata table.
 
 **Verification limit:** do not run these checks during the design-correction pass. Source reviewed and SQL statically inspected here; actual PostgreSQL 17 execution, Java mappings, migration replay, API and security tests must be run on your development machine before approving the PR.
+
+## Query notes
+
+Historical event pages load source links by the IDs on the page. The query uses
+the event-first primary key of `event_sources` and orders source IDs explicitly.
+The outer join represents events without sources. Empty pages skip the lookup.
+This is a structural query change. PostgreSQL plans and latency still need
+measurement.
+
+The existing indexes support village status and affiliation, population by
+village and year, and lookups in either direction on source links. Substring
+searches, deeply offset pages and filters without a matching leading index
+column are candidates for plan review. No new indexes or schema changes are
+needed for the page-level event source lookup.

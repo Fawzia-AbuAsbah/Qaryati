@@ -63,7 +63,7 @@ public class GeoapifyGeocodingProvider implements GeocodingProvider {
             throw new GeocodingProviderException(GeocodingProviderException.Reason.CONFIGURATION);
         }
 
-        URI uri = URI.create(stripTrailingSlash(properties.getBaseUrl()) + endpoint
+        URI uri = URI.create(providerBaseUrl() + endpoint
                 + "&format=json&apiKey=" + encode(apiKey));
         int attempts = Math.max(0, Math.min(properties.getMaxRetries(), 1)) + 1;
 
@@ -84,13 +84,13 @@ public class GeoapifyGeocodingProvider implements GeocodingProvider {
                 }
                 throw new GeocodingProviderException(GeocodingProviderException.Reason.UPSTREAM);
             } catch (HttpTimeoutException ex) {
-                throw new GeocodingProviderException(GeocodingProviderException.Reason.TIMEOUT, ex);
+                throw new GeocodingProviderException(GeocodingProviderException.Reason.TIMEOUT);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
-                throw new GeocodingProviderException(GeocodingProviderException.Reason.NETWORK, ex);
+                throw new GeocodingProviderException(GeocodingProviderException.Reason.NETWORK);
             } catch (IOException ex) {
                 if (attempt + 1 >= attempts) {
-                    throw new GeocodingProviderException(GeocodingProviderException.Reason.NETWORK, ex);
+                    throw new GeocodingProviderException(GeocodingProviderException.Reason.NETWORK);
                 }
             }
         }
@@ -108,7 +108,7 @@ public class GeoapifyGeocodingProvider implements GeocodingProvider {
                     results.valueStream().map(this::toProviderResult).toList());
             return response.results().stream().map(this::toResult).toList();
         } catch (JacksonException ex) {
-            throw new GeocodingProviderException(GeocodingProviderException.Reason.MALFORMED_RESPONSE, ex);
+            throw new GeocodingProviderException(GeocodingProviderException.Reason.MALFORMED_RESPONSE);
         }
     }
 
@@ -161,7 +161,20 @@ public class GeoapifyGeocodingProvider implements GeocodingProvider {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
-    private String stripTrailingSlash(String value) {
-        return value == null ? "" : value.replaceAll("/+$", "");
+    private String providerBaseUrl() {
+        String configured = properties.getBaseUrl();
+        if (configured != null) {
+            try {
+                URI base = URI.create(configured);
+                if ("https".equalsIgnoreCase(base.getScheme()) && base.getHost() != null
+                        && base.getRawUserInfo() == null && base.getRawQuery() == null
+                        && base.getRawFragment() == null && base.getPort() != 0 && base.getPort() <= 65535) {
+                    return base.toASCIIString().replaceAll("/+$", "");
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Configuration errors must not retain the configured URI.
+            }
+        }
+        throw new GeocodingProviderException(GeocodingProviderException.Reason.CONFIGURATION);
     }
 }

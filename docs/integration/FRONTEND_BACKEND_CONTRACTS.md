@@ -74,7 +74,7 @@ Synthetic `/me` response for an account with two effective roles:
 
 Login is limited to five POST attempts per direct socket IP per one-minute window
 within an application process, including malformed requests. The limiter returns
-429 with `Retry-After: 60` and no custom JSON body. Proxy deployment must account
+429 with `Retry-After: 60` and an `ApiErrorResponse` JSON body. Proxy deployment must account
 for this socket-IP behavior; do not call login in measured performance iterations.
 
 ## 3. Public Village browsing and point-map data
@@ -882,16 +882,24 @@ rendered map, GeoJSON, polygon, bounding-box or clustering API.
 | 429 | Stop repeated calls and respect Retry-After when present. Distinguish login throttling from provider throttling. |
 | 5xx / non-JSON | Show a generic service failure; safely handle absent/unparseable bodies and avoid exposing internal details. |
 
-Actual body families:
+Existing paged Village, Population and Heritage requests use zero-based pages,
+a size of 1?100 and an offset no larger than `Integer.MAX_VALUE`. Legacy array
+endpoints retain their existing contracts. A bounded replacement should use an
+explicit opt-in or versioned endpoint, with stable ordering and a documented
+next-page contract. Move consumers before retiring the legacy operation. A
+silent cap could hide existing records from clients.
+
+Application error bodies:
 
 | Origin | Source-confirmed body |
 | --- | --- |
-| Login validation/authentication handlers | 400 `{"error":"Invalid request data"}`; 401 `{"error":"Invalid credentials"}` |
-| Login throttle filter | 429 with `Retry-After: 60`, no custom body |
+| Login validation/authentication handlers | `ApiErrorResponse` with `message` set to `Invalid request data` (400) or `Invalid credentials` (401) |
+| Login throttle filter | `ApiErrorResponse` with `Retry-After: 60` (429) |
 | Common handled ResourceNotFound/DuplicateResource/validation/ResponseStatusException | `{timestamp:instant,status:int,error:string,message:string,path:string}` |
 | Population/Heritage scoped advice | Same five fields; controller exceptions map to 400/401/403/404/409 as appropriate; unexpected failures use 500 and `"Unexpected error"` |
-| Data Quality scoped advice | One-field `{error:string}`:400 validation/malformed/binding/illegal argument,404 missing,409 illegal state/duplicate link |
-| Security filters, unmatched framework failures, missing parameters outside scoped handlers | No shared custom JSON contract; use status/content type and optional body defensively |
+| Data Quality scoped advice | `ApiErrorResponse` for 400 validation/malformed/binding/illegal argument, 404 missing and 409 illegal state/duplicate link |
+| Bearer security | JSON for empty, uncommitted 401/403 responses. The Spring Security challenge and status are preserved. HEAD responses have no added body. |
+| Other framework failures and intermediaries | Bodies may still be absent or use a different format. |
 
 Sources: [common advice](../../src/main/java/com/qaryati/common/exception/GlobalExceptionHandler.java#L18),
 [error DTO](../../src/main/java/com/qaryati/common/response/ApiErrorResponse.java#L7),
@@ -901,7 +909,7 @@ Sources: [common advice](../../src/main/java/com/qaryati/common/exception/Global
 Data Quality malformed JSON uses `"Invalid request body or source type"`; binding
 uses `"Invalid parameter: <name>"`; missing Source text is normalized to
 `"Source not found"`. Other module messages are not a machine-readable error-code enum.
-Never assume a security-filter 401 has the same JSON as a controller-generated 401.
+Security-filter and login-generated 401 responses can carry different messages and challenge headers.
 
 Synthetic public missing/hidden response shape:
 
@@ -962,13 +970,12 @@ targeted regressions passed; latest B2 plus neighboring regression selection
 suite run by this documentation task. They do not establish live PostgreSQL,
 browser/CORS, concurrency or provider behavior.
 
-P2 [k6 script](../../performance/k6/villages-read.js) and
-[execution prerequisites](../../performance/k6/README.md) are implemented but
-**not executed**. The current script targets the protected Village read API with
-a supplied Bearer token; it is not a public-browsing benchmark. Authenticated
-write performance scenarios, measured latency/p95,
-throughput/error reports, a measured bottleneck and a controlled before/after
-optimization remain outstanding. No performance measurements are claimed.
+The guarded [read workload](../../performance/k6/villages-read.js) and
+[authenticated write workload](../../performance/k6/villages-write.js) target
+the protected Village API. Both are prepared locally. Actual latency,
+throughput, errors, bottleneck evidence and before/after comparison still need
+separately approved runs. See the [execution prerequisites](../../performance/k6/README.md)
+and [OpenAPI import checklist](../api/README.md).
 
 Live PostgreSQL integration remains **unverified for this functional handoff**,
 including the V3 migration path. The k6 script is also unexecuted; no measured

@@ -50,7 +50,7 @@ public class PopulationRecordService {
 
     public PopulationRecordPage getAll(int page, int size, Long villageId) {
         boolean privileged = authorize(false);
-        if (page < 0 || size < 1 || size > 100) throw badRequest();
+        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) throw badRequest();
         if (villageId != null) validId(villageId);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("referenceYear"), Sort.Order.asc("id")));
         Page<PopulationRecord> result;

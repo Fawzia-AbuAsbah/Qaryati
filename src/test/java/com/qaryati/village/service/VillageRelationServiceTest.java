@@ -1,5 +1,7 @@
 package com.qaryati.village.service;
 import com.qaryati.common.exception.*;
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
 import com.qaryati.village.dto.*;
 import com.qaryati.village.entity.*;
 import com.qaryati.village.mapper.VillageRelationMapper;
@@ -16,11 +18,13 @@ import static org.mockito.Mockito.*;
 
 class VillageRelationServiceTest {
     VillageRepository villages; VillageRelationRepository relations; VillageRelationService service;
+    AuditWriter audits;
     Village parent; VillageRelation child;
     final VillageRelationRequest request = new VillageRelationRequest(null, " Name ", VillageRelationType.OTHER, null);
     @BeforeEach void setup() {
         villages = mock(VillageRepository.class); relations = mock(VillageRelationRepository.class);
-        service = new VillageRelationService(villages, relations, new VillageRelationMapper());
+        audits = mock(AuditWriter.class);
+        service = new VillageRelationService(villages, relations, new VillageRelationMapper(), audits);
         parent = new Village(); parent.setId(1L); parent.setStatus(VillageStatus.DRAFT); parent.setUpdatedAt(Instant.EPOCH);
         child = new VillageRelationMapper().toEntity(request); child.setId(2L); child.setVillage(parent);
         when(villages.findById(1L)).thenReturn(Optional.of(parent));
@@ -53,6 +57,7 @@ class VillageRelationServiceTest {
         var order = inOrder(villages, relations);
         order.verify(villages).findByIdForUpdate(1L); order.verify(relations).findByIdAndVillageId(2L, 1L);
         order.verify(relations).delete(child); order.verify(relations).flush();
+        verify(audits).record("VILLAGE_RELATION", 2L, AuditAction.DELETE, null, null);
         assertEquals(Instant.EPOCH, parent.getUpdatedAt());
         when(relations.findByIdAndVillageId(2L, 1L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> service.delete(1L, 2L));

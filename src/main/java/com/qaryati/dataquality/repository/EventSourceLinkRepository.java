@@ -1,7 +1,12 @@
 package com.qaryati.dataquality.repository;
 
 import jakarta.persistence.EntityManager;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Repository;
 
 /** SQL against existing tables; no dependency on Heritage's internal entity model. */
@@ -27,6 +32,24 @@ public class EventSourceLinkRepository {
                 "SELECT source_id FROM public.event_sources WHERE event_id = :id ORDER BY source_id")
                 .setParameter("id", eventId).getResultList();
         return rows.stream().map(value -> ((Number) value).longValue()).toList();
+    }
+
+    public Map<Long, List<Long>> sourceIdsByEventIds(Collection<Long> eventIds) {
+        List<?> rows = entityManager.createNativeQuery("""
+                SELECT event.id, links.source_id
+                FROM public.historical_events event
+                LEFT JOIN public.event_sources links ON links.event_id = event.id
+                WHERE event.id IN (:ids)
+                ORDER BY event.id, links.source_id
+                """).setParameter("ids", eventIds).getResultList();
+        var result = new LinkedHashMap<Long, List<Long>>();
+        for (Object value : rows) {
+            Object[] row = (Object[]) value;
+            var ids = result.computeIfAbsent(((Number) row[0]).longValue(), ignored -> new ArrayList<>());
+            if (row[1] != null) ids.add(((Number) row[1]).longValue());
+        }
+        result.replaceAll((id, ids) -> List.copyOf(ids));
+        return Collections.unmodifiableMap(result);
     }
 
     public void deleteLinks(Long eventId) {

@@ -1,6 +1,9 @@
 
 package com.qaryati.security.controller;
 
+import com.qaryati.common.response.ApiErrorResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
 import com.qaryati.security.dto.LoginRequest;
 import com.qaryati.security.dto.LoginResponse;
 import com.qaryati.security.service.AuthenticationService;
@@ -54,13 +57,13 @@ public class LoginController {
     }
 
     @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<Map<String, String>> invalidCredentials() {
-        return ResponseEntity.status(401).body(Map.of("error", "Invalid credentials"));
+    public ResponseEntity<ApiErrorResponse> invalidCredentials(HttpServletRequest request) {
+        return ResponseEntity.status(401).body(ApiErrorResponse.of(HttpStatus.UNAUTHORIZED, "Invalid credentials", request.getRequestURI()));
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
-    public ResponseEntity<Map<String, String>> invalidRequest() {
-        return ResponseEntity.badRequest().body(Map.of("error", "Invalid request data"));
+    public ResponseEntity<ApiErrorResponse> invalidRequest(HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(ApiErrorResponse.of(HttpStatus.BAD_REQUEST, "Invalid request data", request.getRequestURI()));
     }
 
     @GetMapping("/me")

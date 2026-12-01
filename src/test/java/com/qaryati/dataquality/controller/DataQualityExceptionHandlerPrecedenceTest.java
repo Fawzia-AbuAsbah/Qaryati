@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -54,9 +55,9 @@ class DataQualityExceptionHandlerPrecedenceTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().json("""
-                        {"error":"Invalid request data"}
+                        {"status":400,"error":"Bad Request","message":"Invalid request data","path":"/api/v1/sources"}
                         """))
-                .andExpect(jsonPath("$").value(org.hamcrest.Matchers.aMapWithSize(1)));
+                .andExpect(jsonPath("$").value(org.hamcrest.Matchers.aMapWithSize(5)));
 
         verifyNoInteractions(sourceService, governorateService);
     }
@@ -96,7 +97,10 @@ class DataQualityExceptionHandlerPrecedenceTest {
                         .content("""
                                 {"title":"Test source","sourceType":"BOOK"}
                                 """))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Insufficient permissions"))
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"));
 
         verifyNoInteractions(sourceService, governorateService);
     }

@@ -186,8 +186,8 @@ class SourcePutControllerTest {
     void invalidReplacementIsRejectedBeforeStorageOrAuditing(String body) throws Exception {
         mvc.perform(put(PATH, 7).contentType("application/json").content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$", aMapWithSize(1)))
-                .andExpect(jsonPath("$.error").isString());
+                .andExpect(jsonPath("$", aMapWithSize(5)))
+                .andExpect(jsonPath("$.message").isString());
         assertEquals("Original", original.getTitle());
         verifyNoInteractions(repository, audits);
     }
@@ -197,7 +197,7 @@ class SourcePutControllerTest {
     @WithMockUser(roles = "EDITOR")
     void invalidOrNonpositiveIdsReturn400WithoutStorageOrAudit(String id) throws Exception {
         mvc.perform(put(PATH, id).contentType("application/json").content(MINIMAL))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").isString());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
         verifyNoInteractions(repository, audits);
     }
 
@@ -208,7 +208,9 @@ class SourcePutControllerTest {
         when(repository.findByIdForUpdate(id)).thenReturn(Optional.empty());
         mvc.perform(put(PATH, id).contentType("application/json").content(MINIMAL))
                 .andExpect(status().isNotFound())
-                .andExpect(content().json("{\"error\":\"Source not found\"}", JsonCompareMode.STRICT));
+                .andExpect(jsonPath("$", aMapWithSize(5)))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Source not found"));
         verify(repository).findByIdForUpdate(id);
         verifyNoMoreInteractions(repository);
         verifyNoInteractions(audits);

@@ -1,5 +1,7 @@
 package com.qaryati.village.service;
 
+import com.qaryati.dataquality.api.AuditAction;
+import com.qaryati.dataquality.api.AuditWriter;
 import com.qaryati.common.exception.*;
 import com.qaryati.village.dto.*;
 import com.qaryati.village.entity.*;
@@ -17,11 +19,13 @@ public class VillageNameService {
     private final VillageRepository villages;
     private final VillageNameRepository names;
     private final VillageNameMapper mapper;
+    private final AuditWriter audits;
 
-    public VillageNameService(VillageRepository villages, VillageNameRepository names, VillageNameMapper mapper) {
+    public VillageNameService(VillageRepository villages, VillageNameRepository names, VillageNameMapper mapper, AuditWriter audits) {
         this.villages = villages;
         this.names = names;
         this.mapper = mapper;
+        this.audits = audits;
     }
 
     @Transactional(readOnly = true)
@@ -44,7 +48,9 @@ public class VillageNameService {
         unique(villageId, request, null);
         var entity = mapper.toEntity(request);
         entity.setVillage(village);
-        return save(entity);
+        var saved = save(entity);
+        audits.record("VILLAGE_NAME", saved.id(), AuditAction.CREATE, null, null);
+        return saved;
     }
 
     @Transactional
@@ -55,7 +61,9 @@ public class VillageNameService {
         editable(village);
         unique(villageId, request, nameId);
         mapper.updateEntity(request, entity);
-        return save(entity);
+        var saved = save(entity);
+        audits.record("VILLAGE_NAME", saved.id(), AuditAction.UPDATE, null, null);
+        return saved;
     }
 
     @Transactional
@@ -70,6 +78,7 @@ public class VillageNameService {
         } catch (DataIntegrityViolationException ex) {
             throw integrityConflict();
         }
+        audits.record("VILLAGE_NAME", nameId, AuditAction.DELETE, null, null);
     }
 
     private Village parent(Long id, boolean lock) {

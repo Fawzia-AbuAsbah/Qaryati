@@ -5,9 +5,12 @@ import com.qaryati.common.response.ApiErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -61,7 +64,14 @@ public class GlobalExceptionHandler {
                 ? ex.getReason()
                 : "Request failed";
 
-        return buildError(status, message, request);
+        return ResponseEntity.status(status).headers(ex.getHeaders())
+                .body(ApiErrorResponse.of(status, message, request.getRequestURI()));
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class})
+    public ResponseEntity<ApiErrorResponse> handleMalformedRequest(HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, "Invalid request body or parameters", request);
     }
 
     private ResponseEntity<ApiErrorResponse> buildError(
