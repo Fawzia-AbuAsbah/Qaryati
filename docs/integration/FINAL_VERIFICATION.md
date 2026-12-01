@@ -132,11 +132,60 @@ response summary for each case. Evidence sources include `apiClient.js`,
 public village/population/heritage controllers. The offline test uses a fake
 Fetch transport and verifies JSON and security header consumption.
 
+## Final authorization and provider verification
+
+The conflict workflow starts when an EDITOR or ADMIN reports at least two
+competing claims on a village. It does not automatically reconcile values.
+An ADMIN moves the conflict from OPEN to IN_REVIEW and resolves it with a
+reason. The service records the reviewer and audit snapshots. Canonical
+village verification requires a valid linked source and rejects unresolved
+OPEN/IN_REVIEW conflicts. Canonical edits and verification stay separate from
+the conflict decision. The Beita pilot exercised provenance, publication and
+audit without raising a conflict on the published record.
+
+For a live VIEWER verification, first independently confirm the disposable
+instance's JDBC target, project, database ownership and designated fixture
+identity. Use an existing enabled VIEWER account for that instance and
+keep its JWT in memory. The current Beita and performance environments are
+reserved for their confirmed scopes. No separately verified live target with
+a VIEWER account was available for this batch.
+
+| Live probe on the verified target | Expected result |
+| --- | --- |
+| POST `/api/v1/auth/login`, then GET `/api/v1/auth/me` | 200 and effective roles exactly `["VIEWER"]`. |
+| GET `/api/v1/villages` and `/api/v1/villages/{fixtureId}/sources` | 200 with the protected read contract. |
+| GET `/api/v1/data-conflicts?entityType=VILLAGE&entityId={fixtureId}` | 200. Entity-scoped conflict reads require authentication. |
+| GET `/api/v1/data-conflicts/status/OPEN` and GET `/api/v1/villages/{fixtureId}/review` | 403 with structured errors. Use these read-only denials first. |
+| POST conflict and PATCH conflict review/resolve | 403 for VIEWER. Use an approved mutable fixture and verify no record or audit mutation. |
+| Approved separate conflict lifecycle | EDITOR creates a conflict on a test draft. Confirm ADMIN cannot verify the village while blocked. ADMIN reviews and resolves with notes. Verify actor and status in audit, and compare canonical content before and after resolution. Review the village independently prior to publication. |
+
+Geoapify verification uses mocked transport and cache collaborators. The
+default connect and request timeouts are 2 s and 5 s. The adapter permits at
+most one retry for upstream 5xx or non-timeout I/O errors. A timeout,
+interruption, 429, other client error or malformed payload is not retried.
+Service errors are sanitized into 429, 502, 503 or 504. A valid cached result
+within the default 24 h TTL bypasses the provider. Cache miss, expiry and
+invalid cache content obtain a fresh result; valid empty results may be
+cached. The provider and response tests check attribution. No live provider
+credentials, host or quotas were tested.
+
+The final focused run passed 334 Maven tests without failures, errors or skips:
+38 provider/controller/cache tests, 32 conflict/provenance tests and 264
+architecture, publication, public API and supporting-domain tests. The new
+`DataConflictAuthorizationTest` exercises real controller and service security
+with MockMvc against mocked persistence. It checks anonymous 401, VIEWER
+entity reads, and denied queue/creation/review/resolution operations without
+repository or audit side effects.
+
 ## Performance experiment
 
 The authorized isolated before/after execution is recorded in the
 [Village k6 report](../performance/VILLAGE_K6_REPORT.md). The procedure below
 describes repeat runs. Use a new approved target for an independent reproduction.
+The final check recalculated both metrics files locally and queried only the
+performance database using `BEGIN READ ONLY`. History contained four successful
+versions, and both V4 indexes were valid and ready. The existing demo may still
+be at V3; it was not migrated in this batch.
 
 Use the guarded scripts and complete variable list in
 [performance/k6/README.md](../../performance/k6/README.md). After separate
@@ -213,18 +262,18 @@ redacted results and report both scenarios even if one does not improve.
 | 2 | History/events, sites/landmarks, culture and sources | Heritage controllers, link repositories and public publication tests. Live visibility and populated case need verified records. |
 | 2 | Agriculture/economy/facilities as supporting data | Agriculture and facilities modules, V1 tables and OpenAPI. Confirm representative backend behavior and coverage; leave unsupported facts empty. |
 | 2 | External API abstraction, timeout/failure, retry choice, rate limits and cache | Geoapify adapter, `GeocodingService`, PostgreSQL cache and ADR 0003. Confirm controlled failure/cache demo and document provider throttling versus application retry policy. |
-| 3 | Provenance, roles, audit, conflicts/incomplete data and publication | Data-quality source/conflict/audit controllers, canonical service workflows, V3 origin and ADR 0002. A04 rollback is verified. Live source link → review/conflict → verification → public projection and audit remain open. |
-| 3 | Justified stack, relational DB, ORM/native SQL, versioned REST, auth and Docker | `ARCHITECTURE.md`, `pom.xml`, Flyway/JPA, native event-source batching, SecurityConfig, OpenAPI and Compose. A01/A02 and isolated V1–V3/Hibernate/A04 evidence exist. Docker and real JWT/RBAC smoke remain open. |
+| 3 | Provenance, roles, audit, conflicts/incomplete data and publication | Beita verified source linkage, canonical review, public projection and audit. A04 rollback is verified. Conflict authorization and rules have isolated tests; a live conflict lifecycle remains open. |
+| 3 | Justified stack, relational DB, ORM/native SQL, versioned REST, auth and Docker | `ARCHITECTURE.md`, `pom.xml`, Flyway/JPA, native event-source batching, SecurityConfig, OpenAPI and Compose. A01/A02, isolated V1–V3/Hibernate/A04 and live Docker EDITOR/ADMIN evidence exist. Live VIEWER remains open. |
 | 3–4 | Boundaries, alternatives, DTO mapping/validation/errors, transactions/indexes, cache, logging/tracing, environment, testing/mocks and security configuration | ADRs, architecture document, test guards, API error record, V1 indexes. Verify multi-module error consistency, log redaction/correlation or document its actual limits, and measure indexing decisions. |
 | 4 | Feature branches, reviewed PRs, focused commits, member traceability and clean secrets, cohesive code and controlled dependency direction | A02 verified module dependency rules; architecture docs and Git history provide evidence. Review actual PR descriptions, merge history and member participation before submission. |
 | 5 | REST conventions, structured errors, validation and Apidog | OpenAPI artifact, current response contract and published link supplied by the team. Compare endpoint inventory, schemas, JWT, role/error examples and statuses against the published revision. |
 | 5 | Mandatory k6 read/write workloads, metrics, bottleneck and measured improvement | The isolated run measured both scripts before and after V4. See the performance report for results and limitations. |
 | 5–6 | Overview, architecture diagram, ERD, API/security/provider discussion, deployment instructions, performance report, three ADRs | README, ARCHITECTURE, ERD, API docs, three ADRs and the measured performance report. |
 
-**Priority 0, mandatory and unverified:** complete Apidog parity check;
-provider/cache evidence using
-controlled transport; remaining live role and domain scenarios, including
-VIEWER and resolving a conflicting claim.
+**Open evidence:** complete the hosted Apidog method/schema/example comparison,
+live VIEWER and conflict lifecycle, representative live domain examples, and
+the team Git contribution/PR review. Provider and cache behavior are verified
+with mocked transport. See the [submission checklist](../FINAL_SUBMISSION.md).
 
 **Completed and tested:** separately recorded Java compilation, Modulith boundary
 test, isolated PostgreSQL V1–V3/Hibernate/A04 tests and selected regressions.

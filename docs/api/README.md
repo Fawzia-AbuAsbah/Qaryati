@@ -64,5 +64,28 @@ The static check does not establish actual servlet or deployment responses.
    API. Check that the reviewer can open the published documentation and retain
    a secret-free export linked to the reviewed commit.
 
-No Apidog project import or sharing has been performed in this batch.
-See [Apidog's OpenAPI import instructions](https://docs.apidog.com/import-openapi-spec-635046m0).
+## Published-site verification and synchronization
+
+The checked-in file passes the 120-operation source check. The published
+[Qaryati API](https://rjjjfvcsel.apidog.io/) returned HTTP 200. Its public
+page payload contained 120 distinct endpoint identifiers, and all 74 distinct
+`/api/v1/` paths matched the local inventory. This checks reachability and
+path coverage. The release review still needs a comparison of method/path
+pairs, role notes, schemas, headers and examples from an authorized export.
+There was no import, publish or project change in this verification.
+
+From the authorized workspace, export the current project as OpenAPI JSON
+and compare it with the checked-in file. Compare by HTTP method and path, not
+display title or Apidog-generated ID. In particular, verify that anonymous
+village and population projections do not expose editorial fields, conflict
+PATCH is ADMIN-only, and login 429 documents `Retry-After` separately from
+provider 429. If the compared export has drift, back up the current export,
+select the OpenAPI JSON file through Manual Import in the intended project,
+preview collisions and preserve any reviewed examples or descriptions.
+Verify the export again. Publish the reviewed version from the existing
+documentation site's settings, then open the public link signed out and
+record the checked Git revision and publication date. If the export agrees,
+keep the current published version. V4 changes physical database indexes;
+it has no API schema effects.
+[Apidog import](https://docs.apidog.com/import-openapi-spec-635046m0)
+[Apidog publication](https://docs.apidog.com/publishing-documentation-sites-631325m0)

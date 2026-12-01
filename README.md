@@ -60,19 +60,21 @@ Audit pages require an authenticated live API and are not simulated as real data
 - [ADR 0002 · PostgreSQL and publication](docs/adr/0002-postgresql-provenance-and-publication.md)
 - [ADR 0003 · Geocoding provider and cache](docs/adr/0003-provider-isolation-and-cache.md)
 - [OpenAPI file](docs/api/openapi.json) and [Apidog import and coverage checks](docs/api/README.md)
-- [Guarded k6 read/write scenarios and results templates](performance/k6/README.md)
+- [Measured k6 comparison](docs/performance/VILLAGE_K6_REPORT.md) and [guarded workload scripts](performance/k6/README.md)
+- [Final submission checklist and PR draft](docs/FINAL_SUBMISSION.md)
+- [Executed Beita publication pilot](docs/integration/PCBS_DEMO_IMPORT.md)
 - [Frontend/backend contracts](docs/integration/FRONTEND_BACKEND_CONTRACTS.md)
 - [Village management contract](docs/village/VILLAGE_MANAGEMENT.md)
 - [Population contract](docs/population/POPULATION_RECORDS.md)
 - [Safe demonstration runbook](docs/DEMO_RUNBOOK.md)
 - [Isolated Docker, Flyway, PostgreSQL and Geoapify verification](docs/integration/ISOLATED_VERIFICATION.md)
 
-Recorded verification evidence includes approved PostgreSQL integration runs,
-database-independent backend/service/architecture runs, and frontend mocked
-contract, build and lint runs. These are separate historical runs; they do not
-claim a single current live deployment verification. In particular, secure-browser,
-live PostgreSQL, live JWT account, Geoapify-provider and performance validation
-remain separate approved activities.
+Recorded evidence includes separate isolated PostgreSQL runs, database-independent
+tests and a live Docker demo. The Beita pilot verified EDITOR and ADMIN via JWT,
+canonical publication and audit, and API-mode React rendering through Vite.
+The public record returned 11,682 as a 2017 PCBS census figure. Provider tests
+use mocked transport, and live VIEWER and conflict resolution remain separate
+checks on a disposable target.
 
 | Recorded scope | Result | Boundary |
 | --- | --- | --- |
@@ -81,12 +83,15 @@ remain separate approved activities.
 | Those two recorded runs together | 251 passed | Historical evidence from separate runs, not a current unified CI result. |
 | A04 selected Java regression run | 301 passed | Included Modulith, MockMvc, service and rollback-advice tests. |
 | A04 selected frontend compatibility run | 87 passed | Client, session and source contracts without a live API. |
+| Final focused backend regression | 334 passed | Includes real conflict authorization in MockMvc and mocked Geoapify behavior. |
+| Live isolated k6 comparison | Search mean 53.25 → 32.13 ms and p95 87.59 → 51.98 ms | 50,000 synthetic villages; zero HTTP and contract failures. One sample per version. |
 
 From the repository root, run `node docs/api/generate-openapi.mjs --check`
 to verify that the checked-in API specification matches the controller and DTO
-inventory. See the [Apidog checklist](docs/api/README.md) for reviewer checks.
-The specification is prepared locally. Apidog import, deployment and k6
-measurements require separate verification.
+inventory. The published Apidog landing page returned HTTP 200 and exposed
+120 endpoint identifiers and the same set of 74 paths. The hosted method,
+schema, authorization and example comparison remains a release check. See the
+[Apidog checklist](docs/api/README.md).
 
 ## Known limitations
 
