@@ -69,7 +69,7 @@ public final class MigrationTestDatabaseGuard
                  OR EXISTS (SELECT 1 FROM pg_catalog.pg_event_trigger)
                  OR EXISTS (SELECT 1 FROM pg_catalog.pg_foreign_data_wrapper)
                  OR EXISTS (SELECT 1 FROM pg_catalog.pg_foreign_server)
-                 OR EXISTS (SELECT 1 FROM pg_catalog.pg_user_mapping)
+                 OR EXISTS (SELECT 1 FROM pg_catalog.pg_user_mappings)
                  OR EXISTS (SELECT 1 FROM pg_catalog.pg_publication)
                  OR EXISTS (SELECT 1 FROM pg_catalog.pg_subscription
                             WHERE subdbid = (SELECT oid FROM pg_catalog.pg_database

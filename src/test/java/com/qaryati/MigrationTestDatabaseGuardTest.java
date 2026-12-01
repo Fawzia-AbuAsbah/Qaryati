@@ -169,6 +169,14 @@ class MigrationTestDatabaseGuardTest {
         assertFalse(MigrationTestDatabaseGuard.IDENTITY_SQL.contains("inet_server_addr()::text"));
     }
 
+    @Test
+    void freshnessQueryChecksForeignServersAndUsesPublicMappingView() {
+        String sql = MigrationTestDatabaseGuard.FRESHNESS_SQL;
+        assertTrue(sql.contains("OR EXISTS (SELECT 1 FROM pg_catalog.pg_user_mappings)"));
+        assertFalse(java.util.regex.Pattern.compile("\\bpg_catalog\\.pg_user_mapping\\b").matcher(sql).find());
+        assertTrue(sql.contains("OR EXISTS (SELECT 1 FROM pg_catalog.pg_foreign_server)"));
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"true", "verified-test-db", "verified-disposable-empty-test-db "})
@@ -441,8 +449,8 @@ class MigrationTestDatabaseGuardTest {
     }
 
     @Test
-    void freshnessQueryFailureClosesResourcesAndRollsBackBeforeRejection() throws Exception {
-        var queryFailure = new SQLException("private freshness details");
+    void freshnessPermissionDenialClosesResourcesAndRollsBackBeforeRejection() throws Exception {
+        var queryFailure = new SQLException("private freshness details", "42501");
         var fixture = fixture();
         when(fixture.freshnessStatement().executeQuery(MigrationTestDatabaseGuard.FRESHNESS_SQL))
                 .thenThrow(queryFailure);
