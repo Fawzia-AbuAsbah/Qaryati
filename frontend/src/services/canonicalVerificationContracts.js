@@ -23,7 +23,7 @@ function nullableText(value, label) {
   return value
 }
 
-function nullableNumber(value, label, limit) {
+function nullableNumber(value, label, limit = Infinity) {
   if (value === null) return null
   if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > limit) throw new TypeError(`Invalid ${label}`)
   return value
@@ -55,16 +55,63 @@ function adaptVillage(dto, expectedId) {
     localAuthorityId: nullableId(dto.localAuthorityId, 'local authority ID'), nameAr: nullableText(dto.nameAr, 'Arabic name'),
     nameEn: nullableText(dto.nameEn, 'English name'), nameOrigin: nullableText(dto.nameOrigin, 'name origin'),
     locationDescription: nullableText(dto.locationDescription, 'location'), latitude: nullableNumber(dto.latitude, 'latitude', 90),
-    longitude: nullableNumber(dto.longitude, 'longitude', 180), elevationM: nullableNumber(dto.elevationM, 'elevation', 10000),
-    areaKm2: nullableNumber(dto.areaKm2, 'area', 10000000), status: dto.status,
+    // Review/reopen reads persisted decimals; write-time precision and publication rules belong to the backend.
+    longitude: nullableNumber(dto.longitude, 'longitude', 180), elevationM: nullableNumber(dto.elevationM, 'elevation'),
+    areaKm2: nullableNumber(dto.areaKm2, 'area'), status: dto.status,
     createdAt: instant(dto.createdAt, 'createdAt'), updatedAt: instant(dto.updatedAt, 'updatedAt'), archivedAt: instant(dto.archivedAt, 'archivedAt') })
+}
+
+function reviewId(value, label) {
+  // These are displayed identities, not route inputs. Legacy references must remain reviewable for reopening.
+  if (!Number.isSafeInteger(value)) throw new TypeError(`Invalid ${label}`)
+  return value
+}
+
+function reviewText(value, label) {
+  if (typeof value !== 'string') throw new TypeError(`Invalid ${label}`)
+  return value
+}
+
+function reviewType(value, allowed, label) {
+  if (!allowed.includes(value)) throw new TypeError(`Invalid ${label}`)
+  return value
+}
+
+function childIdentity(dto, fields, villageId, label) {
+  exactObject(dto, fields, label)
+  const id = reviewId(dto.id, label), parentId = reviewId(dto.villageId, 'parent village ID')
+  if (parentId !== villageId) throw new TypeError('Mismatched review child village')
+  return { id, villageId: parentId }
+}
+
+function adaptReviewName(dto, villageId) {
+  const identity = childIdentity(dto, ['id', 'villageId', 'name', 'languageCode', 'nameType', 'notes'], villageId, 'VillageNameResponse')
+  return Object.freeze({ ...identity, name: reviewText(dto.name, 'name'), languageCode: reviewText(dto.languageCode, 'language code'),
+    nameType: reviewType(dto.nameType, ['ALTERNATIVE', 'HISTORICAL', 'FORMER', 'TRANSLITERATION'], 'name type'),
+    notes: nullableText(dto.notes, 'name notes') })
+}
+
+function adaptReviewRelation(dto, villageId) {
+  const identity = childIdentity(dto, ['id', 'villageId', 'relatedVillageId', 'relatedPlaceName', 'relationType', 'distanceKm'], villageId, 'VillageRelationResponse')
+  return Object.freeze({ ...identity, relatedVillageId: dto.relatedVillageId === null ? null : reviewId(dto.relatedVillageId, 'related village ID'),
+    relatedPlaceName: nullableText(dto.relatedPlaceName, 'related place name'),
+    relationType: reviewType(dto.relationType, ['NEARBY', 'ADJACENT', 'HISTORICALLY_RELATED', 'OTHER'], 'relation type'),
+    distanceKm: nullableNumber(dto.distanceKm, 'distance') })
+}
+
+function adaptReviewSource(dto) {
+  exactObject(dto, ['sourceId', 'claimNote'], 'VillageReviewSourceResponse')
+  return Object.freeze({ sourceId: reviewId(dto.sourceId, 'source ID'), claimNote: nullableText(dto.claimNote, 'claim note') })
 }
 
 function adaptVillageReview(dto, expectedId) {
   exactObject(dto, ['village', 'names', 'relations', 'sources', 'reviewToken'], 'VillageReviewResponse')
   if (!Array.isArray(dto.names) || !Array.isArray(dto.relations) || !Array.isArray(dto.sources)) throw new TypeError('Invalid village review collections')
-  return Object.freeze({ record: adaptVillage(dto.village, expectedId), reviewToken: reviewToken(dto.reviewToken),
-    names: Object.freeze([...dto.names]), relations: Object.freeze([...dto.relations]), sources: Object.freeze([...dto.sources]) })
+  const record = adaptVillage(dto.village, expectedId)
+  return Object.freeze({ record, reviewToken: reviewToken(dto.reviewToken),
+    names: Object.freeze(dto.names.map(name => adaptReviewName(name, record.backendId))),
+    relations: Object.freeze(dto.relations.map(relation => adaptReviewRelation(relation, record.backendId))),
+    sources: Object.freeze(dto.sources.map(adaptReviewSource)) })
 }
 
 function adaptPopulationReview(dto, expectedId) {
