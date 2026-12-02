@@ -4,11 +4,15 @@ Original source snapshot: `Fawzia/functional-integration`, `29c1f0f`, 2026-11-27
 F6 public Village detail update: `Fawzia/final-integration`, based on `0f68b7e`.
 F6B frontend detail adapter/view update: based on backend commit `3cb7214`.
 Roaa's frontend is now merged in this checkout; its public Village adapter/detail
-path was inspected for F6. Runtime configuration and browser integration remain
-unverified. This document describes **existing backend source contracts**, not a
-successful live integration or deployment.
+path was inspected for F6. Runtime configuration and browser integration were
+unverified at that handoff. This document describes **existing backend source
+contracts**; its original outstanding-run statements below are historical.
+Later scoped evidence is recorded in the [Beita pilot](PCBS_DEMO_IMPORT.md),
+[final verification](FINAL_VERIFICATION.md), [measured k6 report](../performance/VILLAGE_K6_REPORT.md),
+and [OpenAPI artifact](../api/openapi.json). These records do not establish
+complete integration or deployment coverage.
 
-No application, test, database, provider or k6 execution was performed for this
+No application, test, database, provider or k6 execution was performed for the original
 handoff. Historical offline results below were supplied by the developer.
 No environment is approved for execution by this document.
 
@@ -932,7 +936,7 @@ Synthetic public missing/hidden response shape:
 | Public parent/child eligibility is explicit | Public Population and Public History/Heritage queries require a VERIFIED, non-archived parent Village and select only VERIFIED child records before paging/counting. Agriculture, Community, links, sources, audit and generic workflow records remain protected; they have no anonymous parent-filtered projection. |
 | Paging/filter/response contracts differ across modules | Use module-specific clients. Sources lack HTTP search/type filters; many arrays are unbounded; unknown query names may be ignored outside public Village. No generic search endpoint is implied. |
 | Point coordinates exist, richer map APIs do not | First public map can page through eligible Village coordinates. No GeoJSON/boundaries/bbox/clustering/tiles contract exists; confirm actual frontend requirements before proposing endpoints. Geocoding does not persist a selected Village location. |
-| Frontend is merged; no checked-in OpenAPI/Postman contract was identified in the original handoff | This document plus DTOs/MVC tests is the handoff contract. Proxy deployment, browser behavior and a live end-to-end flow remain unverified. |
+| No checked-in OpenAPI/Postman contract was identified in the original handoff | The [OpenAPI artifact](../api/openapi.json) is now checked in. The [Beita pilot](PCBS_DEMO_IMPORT.md) records scoped proxy/browser/API verification; it does not establish complete deployment or end-to-end coverage. |
 
 ## 12. FRONTEND INTEGRATION CHECKLIST
 
@@ -970,16 +974,18 @@ targeted regressions passed; latest B2 plus neighboring regression selection
 suite run by this documentation task. They do not establish live PostgreSQL,
 browser/CORS, concurrency or provider behavior.
 
-The guarded [read workload](../../performance/k6/villages-read.js) and
-[authenticated write workload](../../performance/k6/villages-write.js) target
-the protected Village API. Both are prepared locally. Actual latency,
-throughput, errors, bottleneck evidence and before/after comparison still need
-separately approved runs. See the [execution prerequisites](../../performance/k6/README.md)
+At the original functional handoff, the guarded [read workload](../../performance/k6/villages-read.js) and
+[authenticated write workload](../../performance/k6/villages-write.js) for
+the protected Village API were prepared but unexecuted. Subsequent
+[measured results](../performance/VILLAGE_K6_REPORT.md) cover both workloads,
+latency, throughput, errors, bottleneck evidence and a before/after V4 comparison,
+with single-sample and environment caveats. See the [execution prerequisites](../../performance/k6/README.md)
 and [OpenAPI import checklist](../api/README.md).
 
-Live PostgreSQL integration remains **unverified for this functional handoff**,
-including the V3 migration path. The k6 script is also unexecuted; no measured
-performance result is claimed.
+Live PostgreSQL integration, including the V3 migration path, was also unverified
+at that handoff. Later isolated database/A04 coverage and the Beita API/browser
+pilot are recorded in [final verification](FINAL_VERIFICATION.md); live VIEWER,
+conflict lifecycle and provider limitations remain as documented there.
 Never use `qaryati_db` or `qaryati_governorate_dev` for integration/load validation.
 `qaryati_test_db` remains unverified and unapproved. Any future execution needs a
 separately provisioned, independently verified, exclusively owned synthetic

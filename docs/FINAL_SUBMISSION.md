@@ -3,6 +3,10 @@
 Deadline: December 3, 2026, per the extension communicated by the team. Page 6
 of the original six-page specification still prints December 1.
 
+Current submission requires only the [GitHub repository link](https://github.com/Fawzia-AbuAsbah/Qaryati),
+not a separate report. The branch handoff and PR draft below are retained as
+historical context, not current submission prerequisites.
+
 ## F01 evidence by specification page
 
 | Page | Classification | Repository evidence and boundary |
@@ -40,9 +44,10 @@ and [#46](https://github.com/Fawzia-AbuAsbah/Qaryati/pull/46) and
 [#45](https://github.com/Fawzia-AbuAsbah/Qaryati/pull/45) was merged and
 had no PR body in the API response. The review endpoints for these seven PRs
 showed no APPROVED or CHANGES_REQUESTED records. This does not determine whether
-review occurred elsewhere. PR #47 merged as `b16a495`; it is this branch's base.
+review occurred elsewhere. PR #47 merged as `b16a495`; it was the base of the
+historical `Balsam/final-submission-check` branch.
 
-## Final handoff in order
+## Historical final handoff in order
 
 1. Compare the authorized Apidog export against `docs/api/openapi.json` using
    the [synchronization instructions](api/README.md). Confirm access as the
@@ -65,7 +70,7 @@ review occurred elsewhere. PR #47 merged as `b16a495`; it is this branch's base.
    validated on the isolated performance database and requires separate
    approval and extension availability before any other rollout.
 
-## Pull request draft
+## Historical pull request draft
 
 **Title** — Final Qaryati verification and delivery evidence
 
