@@ -184,8 +184,10 @@ identify the record, actor, action and time without copying request payloads.
 Each write flushes its domain change before recording the audit within the same
 transaction. A failure propagates to the caller so Spring rolls back the
 transaction. The governorate regression test verifies this through Spring advice
-with a mock transaction manager. Actual PostgreSQL rollback for these additions
-requires separately approved integration coverage.
+with a mock transaction manager. Later [isolated verification](docs/integration/FINAL_VERIFICATION.md)
+records real PostgreSQL CREATE rollback coverage for these additions.
+Update/delete rollback and positive audit persistence at that target remain
+[separate verification](docs/integration/ISOLATED_VERIFICATION.md).
 
 The historical event listing fetches source links once per nonempty page and
 retains the existing page order and response schema. Query count and latency

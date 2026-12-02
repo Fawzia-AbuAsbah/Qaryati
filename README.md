@@ -105,8 +105,10 @@ authorization, response metadata and example parity remains a release check. See
   change eligibility for public access.
 - Conflict resolution records a decision but does not apply a canonical value to a
   Village field.
-- Database rollback of the A04 administrative audit additions still requires
-  isolated integration verification.
+- Isolated CREATE rollback for the A04 administrative audit additions is recorded
+  in [final verification](docs/integration/FINAL_VERIFICATION.md).
+  Update/delete rollback and positive audit persistence at that target remain
+  [separate verification](docs/integration/ISOLATED_VERIFICATION.md).
 - The project seeds roles, not demo users; live authenticated demonstrations need
   approved synthetic fixtures and an isolated database.
 
@@ -165,8 +167,10 @@ Compose configuration; they can disclose credentials.
 ## Validate and start
 
 The following are teammate startup instructions. Starting the application applies
-pending Flyway migrations only to the Compose database. Run these commands only
-when you intend to create/start this isolated stack:
+pending Flyway migrations only to the Compose database. V4 requires `pg_trgm`
+in the `public` schema, permission to install it, and a migration window suitable
+for normal index creation; see the [documented V4 prerequisites](docs/performance/VILLAGE_K6_REPORT.md).
+Run these commands only when you intend to create/start this isolated stack:
 
 ```powershell
 docker compose config --quiet
@@ -191,7 +195,7 @@ docker compose logs --tail=100 app
 ```
 
 Expect the database to be healthy, the application to remain running, Spring Boot
-startup completion in logs, and successful migrations 1 and 2. Review logs locally
+startup completion in logs, and successful migrations V1–V4. Review logs locally
 and redact sensitive data before sharing them.
 
 Open `http://127.0.0.1:8081`. Protected routes can return HTTP 401; this confirms
